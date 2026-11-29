@@ -84,3 +84,5 @@ Reglas:
 
 1. Conectar `GastosPage` a `gastosApi` y cerrar AYCDS-27.
 2. Adjuntos y vencimiento recurrente si el negocio lo pide.
+
+- **Actualización (2026-11-28)**: unificado el símbolo de moneda a soles (`S/`) en `GastosPage`.

@@ -81,9 +81,9 @@ Reglas:
 - Paridad de módulos (2026-11-21): feature `features/mod_staff/` y contrato `packages/contracts/src/mod_staff.ts` con el mismo ID que el backend. El subpath antiguo queda como alias `@deprecated` durante una release.
 - Fase 5 (2026-11-21): `StaffModule`, `RolesView` y `StaffWorkspace` se movieron desde `components/erp` a la feature.
 
-- Directorio, roles y propinas siguen demo (observación 6 del plan).
+- **Actualización (2026-11-28)**: agregados CRUD de empleados (`POST/PATCH /staff/employees`) y roles (`GET/POST/PATCH /staff/roles`), `GET /staff/tips/by-worker`, validación de `sucursal_id` para `GERENTE_SUCURSAL`, sincronización de `en_turno`/`hora_entrada`/`hora_salida`, bloque `DESCANSO`, y conectadas las vistas reales `StaffWorkspace`, `DirectoryPage`, `TipsPage` y `RolesView`.
 - No hay horario contractual ni control de horas extra.
-- El reparto asume partes iguales; no hay porcentaje por rol.
+- El reparto de pozo asume partes iguales; las propinas nominales por mesero se muestran aparte desde Caja.
 
 ## 8. Trazabilidad
 

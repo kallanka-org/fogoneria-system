@@ -77,6 +77,7 @@ Reglas:
 
 - Fase 1 de paridad (2026-11-21): `features/mod_crm/module.ts` describe la entrada del registry/nav generado (`pnpm gen:modules`); la ruta `/app/clientes` y el estado en `ModulesProvider` no cambian.
 
+- **Actualización (2026-11-28)**: rediseñado `LoyaltyHubPage` con tarjetas visuales interactivas y ejes en gráfico, barra horizontal de filtros en `ClientesPage`, modal QR público de afiliación (`/club/[empresaId]` + `/api/public/club/[empresaId]`).
 - `LoyaltyPage` sigue demo (reglas de fidelización).
 - `coupons` del demo siguen en `ModulesProvider` hasta completar F6.
 - Los puntos otorgados por consumo dependen del worker: si el cron no corre, se puede forzar con `POST /crm/process`.

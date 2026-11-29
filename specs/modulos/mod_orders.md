@@ -1,6 +1,6 @@
 # orders — especificación
 
-**Estado:** API real (KDS y mesero); cuentas aún locales · **Última revisión:** 2026-11-21
+**Estado:** API real (KDS y mesero); cuentas aún locales · **Última revisión:** 2026-11-24
 
 ## 1. Propósito
 
@@ -31,6 +31,7 @@ Reglas:
 - `mesero_id` sale del JWT; `numero_orden` de `SequencesService` (autocommit, fuera de la tx; un hueco es aceptado).
 - Estados: `POR_CONFIRMAR → EN_COCINA → LISTO → ENTREGADO → PAGADA/CERRADA`; `ANULADA` solo desde `POR_CONFIRMAR` (400 después; trigger `DB_ORDEN_ANULACION_TARDIA`).
 - `PAGADA` **no** se escribe por esta ruta: la pone caja con `POST /cash/charges`.
+- No se permite crear comandas sobre mesas en `MANTENIMIENTO` ni `RESERVADA` (409); en el desplegable de `/app/mozo` las mesas reservadas aparecen deshabilitadas indicando que no están disponibles.
 - Al `ENTREGADO`: kardex por receta (idempotente) y evento `order.updated`.
 - `orders/board` calcula SLA de 20 min desde `confirmacion_at ?? ingreso_at`; el cron marca `alerta_sla` y emite `order.sla`.
 

@@ -88,3 +88,5 @@ Reglas:
 
 1. Mover el cliente de escritura de `lib/catalog-api.ts` a `features/mod_catalog/api.ts`.
 2. Evaluar mover la poda de combos a promociones.
+
+- **Actualización (2026-11-28)**: unificado el símbolo de moneda a soles (`S/`) en `CartaVirtualView`, `CategoriesView`, `ModifiersView` y `ProductsView`.

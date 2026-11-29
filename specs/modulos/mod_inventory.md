@@ -71,9 +71,8 @@ Reglas:
 
 - Paridad de módulos (2026-11-21): feature `features/mod_inventory/` y contrato `packages/contracts/src/mod_inventory.ts` con el mismo ID que el backend. El subpath antiguo queda como alias `@deprecated` durante una release.
 
-- **Falta el maestro de insumos**: no hay `GET/POST/PATCH /inventory/items` ni ajuste con motivo (observación 1; cierra el 20 % de AYCDS-24).
-- AYCDS-23 (merma/rendimiento) y AYCDS-29 (pruebas cruzadas inventario↔ventas) siguen pendientes.
-- El ajuste manual no existe en API; el demo lo simula.
+- **Actualización (2026-11-28)**: agregados endpoints de escritura (`POST /inventory/items`, `POST /inventory/movements`, `GET /inventory/recipes`, `PUT /inventory/recipes/:platoId`), rediseñado `InventoryHubPage` (KPIs reales + gráfico de salud + tarjetas visuales) y conectadas las pestañas `Stock por sucursal`, `Escandallos (Recetas)` y `Kardex` a PostgreSQL con nombres reales de sucursal.
+- AYCDS-29 (pruebas cruzadas inventario↔ventas) sigue pendiente.
 
 ## 8. Trazabilidad
 

@@ -1,6 +1,6 @@
 # cash — especificación
 
-**Estado:** API real · **Última revisión:** 2026-11-21
+**Estado:** API real · **Última revisión:** 2026-11-24
 
 ## 1. Propósito
 
@@ -43,7 +43,7 @@ Reglas:
 
 ## 5. UI y rutas
 
-- `/app/caja` → `CajaPage`: turno y arqueo del servidor, movimientos, historial, apertura/cierre y cobro de comandas `ENTREGADO`.
+- `/app/caja` → `CajaPage`: turno y arqueo del servidor, movimientos, historial, apertura/cierre y cobro de comandas `ENTREGADO` (al cobrar refresca caja, comandas y mesas para reflejar la liberación).
 - Sin sesión cae al estado local del demo.
 - `features/mod_cash/api.ts` traduce snake_case → contrato (`@fogoneria/contracts/mod_cash`).
 - `lib/cash-api.ts` queda como cliente legado (solo lo usan sus tests).

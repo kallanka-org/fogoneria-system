@@ -76,3 +76,5 @@ Reglas:
 
 1. Vigencia por fecha si se requiere promoción de precios.
 2. Precio por sucursal (hoy el canal se modela con listas).
+
+- **Actualización (2026-11-28)**: unificado el símbolo de moneda a soles (`S/`) en `PriceListsView`.

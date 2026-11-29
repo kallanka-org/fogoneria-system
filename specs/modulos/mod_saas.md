@@ -77,3 +77,5 @@ Reglas:
 
 1. Añadir e2e de suspensión/reactivación con login.
 2. Definir facturación real (hoy el MRR es un campo del plan).
+
+- **Actualización (2026-11-28)**: unificado el símbolo de moneda a soles (`S/`) en `SaasPage`.

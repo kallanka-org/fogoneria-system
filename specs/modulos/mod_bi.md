@@ -69,9 +69,9 @@ Reglas:
 
 - Metadata (2026-11-21): `features/mod_bi/module.ts` describe la entrada de nav del registry generado; no cambia el estado.
 
+- **Actualización (2026-11-28)**: agregado `GET /bi/insights` (órdenes, ticket promedio, mermas, horas pico, categorías, canales, gastos por categoría y meseros), margen estimado por plato en `GET /bi/top-dishes`, filtros por rango de fechas y sucursal, gráficos Recharts multi-serie y exportación a Excel (`.xlsx`) y CSV.
 - Añadir `pagado_at` permitiría imputar por fecha de cobro (hoy usa `created_at`).
 - Bajo RLS el planificador no ve `pg_statistic`: siempre acotar por fecha (deuda de AYCDS-22).
-- No hay exportación a Excel/CSV ni BI externo.
 
 ## 8. Trazabilidad
 

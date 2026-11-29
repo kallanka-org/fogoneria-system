@@ -70,3 +70,5 @@ Reglas:
 
 1. Añadir e2e de `/tenant` con dos empresas.
 2. Mover el consumo de tenant de `ModulesProvider` a las features (Fase 4, etapa 3).
+
+- **Actualización (2026-11-28)**: soporte para gestión de sucursales (`dto/branch.dto.ts`, `tenant.controller.ts`, `tenant.service.ts`).

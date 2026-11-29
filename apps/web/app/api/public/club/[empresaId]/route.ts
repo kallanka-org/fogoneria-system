@@ -1,8 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1"
-).replace(/\/+$/, "");
+function trimTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 47) end -= 1;
+  return url.slice(0, end);
+}
+
+const API_BASE = trimTrailingSlashes(
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1",
+);
 
 type RouteContext = { params: Promise<{ empresaId: string }> };
 

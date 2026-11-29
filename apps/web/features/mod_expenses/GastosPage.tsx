@@ -105,7 +105,7 @@ export function GastosPage() {
   }, [hasSession, loadExpenses]);
 
   const expenses = useMemo(
-    () => (hasSession && apiExpenses ? apiExpenses.map(apiToUiExpense) : demoExpenses),
+    () => (hasSession && apiExpenses ? apiExpenses.map((g, idx) => apiToUiExpense(g, idx)) : demoExpenses),
     [hasSession, apiExpenses, demoExpenses],
   );
 

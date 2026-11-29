@@ -23,7 +23,6 @@ import {
 
 @ApiTags('inventory')
 @ApiBearerAuth()
-@Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
 @Controller('inventory')
 export class InventoryController {
   constructor(
@@ -38,6 +37,7 @@ export class InventoryController {
   }
 
   @Post('items')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
   @HttpCode(201)
   @ApiOperation({ summary: 'Crea un insumo y su stock inicial en la sucursal' })
   createItem(@Body() dto: CreateInventoryItemDto) {
@@ -51,6 +51,7 @@ export class InventoryController {
   }
 
   @Post('movements')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
   @HttpCode(201)
   @ApiOperation({ summary: 'Registra una entrada, salida, merma o ajuste de stock' })
   createMovement(@Body() dto: CreateManualMovementDto) {
@@ -64,6 +65,7 @@ export class InventoryController {
   }
 
   @Put('recipes/:platoId')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
   @ApiOperation({ summary: 'Guarda la receta (escandallo) de un plato y recalcula su costo' })
   saveRecipe(
     @Param('platoId', ParseUUIDPipe) platoId: string,
@@ -73,6 +75,7 @@ export class InventoryController {
   }
 
   @Post('alerts/check')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
   @ApiOperation({ summary: 'Recalcula y envía las alertas de stock (manual)' })
   check(@Query() query: StockStatusQueryDto) {
     return this.stockAlerts.checkAlerts(query);

@@ -18,10 +18,10 @@ export const MODULE_CATALOG: ModuleMeta[] = [
     title: "Fidelización",
     description:
       "Crea cupones de descuento y acumulación de puntos para premiar a tus clientes más frecuentes.",
-    price: "+$20.00/mes",
+    price: "+S/ 20.00/mes",
     benefits: [
       "Cupones con límite de usos y vencimiento",
-      "Puntos por cada dólar gastado",
+      "Puntos por cada sol gastado",
       "Base de clientes frecuentes registrados",
     ],
   },
@@ -30,7 +30,7 @@ export const MODULE_CATALOG: ModuleMeta[] = [
     title: "Reservas",
     description:
       "Permite a tus clientes reservar mesas online con confirmación instantánea y mapa interactivo del local.",
-    price: "+$15.00/mes",
+    price: "+S/ 15.00/mes",
     benefits: [
       "Mapa de mesas en tiempo real",
       "Confirmación instantánea de reservas",
@@ -42,7 +42,7 @@ export const MODULE_CATALOG: ModuleMeta[] = [
     title: "Inventario",
     description:
       "Controla el stock de tus ingredientes en tiempo real, con alertas automáticas de insumos por agotarse.",
-    price: "+$30.00/mes",
+    price: "+S/ 30.00/mes",
     benefits: [
       "Alertas de nivel crítico de stock",
       "Escandallo: descuento automático por plato",
@@ -54,7 +54,7 @@ export const MODULE_CATALOG: ModuleMeta[] = [
     title: "Personal",
     description:
       "Administra horarios, turnos, propinas y desempeño de tu equipo de mozos y personal de cocina.",
-    price: "+$25.00/mes",
+    price: "+S/ 25.00/mes",
     benefits: [
       "Directorio con turnos en vivo",
       "Planificador semanal de turnos",
@@ -128,7 +128,7 @@ export type Coupon = {
 
 export const initialCoupons: Coupon[] = [
   { code: "BURGER10", discount: "10% OFF", used: 45, limit: 100, expires: "30 Nov 2026" },
-  { code: "PISCO5", discount: "$5.00 Descuento", used: 12, limit: 50, expires: "15 Dic 2026" },
+  { code: "PISCO5", discount: "S/ 5.00 Descuento", used: 12, limit: 50, expires: "15 Dic 2026" },
   { code: "FIEL20", discount: "20% OFF", used: 78, limit: 80, expires: "31 Oct 2026" },
 ];
 
@@ -313,7 +313,7 @@ export type PromoSchedule = {
 
 export const initialPromos: PromoSchedule[] = [
   { id: 1, name: "Happy Hour Pisco", kind: "2x1 en barra", validity: "Lun–Vie · 18:00–20:00", active: true },
-  { id: 2, name: "Almuerzo Ejecutivo", kind: "$5.00 off", validity: "Lun–Vie · 12:00–15:00", active: true },
+  { id: 2, name: "Almuerzo Ejecutivo", kind: "S/ 5.00 off", validity: "Lun–Vie · 12:00–15:00", active: true },
   { id: 3, name: "Domingo Familiar", kind: "15% OFF", validity: "Dom · todo el día", active: false },
 ];
 
@@ -402,9 +402,9 @@ export type Expense = {
 export const expenseCategories = ["Insumos", "Servicios", "Personal", "Alquiler", "Marketing", "Otros"];
 
 export const initialExpenses: Expense[] = [
-  { id: 1, date: "Hoy", category: "Insumos", supplier: "AgroAndina", amount: "$120.00", status: "Pagado" },
-  { id: 2, date: "Ayer", category: "Servicios", supplier: "Luz del Sur", amount: "$85.50", status: "Pendiente" },
-  { id: 3, date: "Ayer", category: "Personal", supplier: "Planilla semanal", amount: "$950.00", status: "Pendiente" },
+  { id: 1, date: "Hoy", category: "Insumos", supplier: "AgroAndina", amount: "S/ 120.00", status: "Pagado" },
+  { id: 2, date: "Ayer", category: "Servicios", supplier: "Luz del Sur", amount: "S/ 85.50", status: "Pendiente" },
+  { id: 3, date: "Ayer", category: "Personal", supplier: "Planilla semanal", amount: "S/ 950.00", status: "Pendiente" },
 ];
 
 /* ---------- Personal: asistencia semanal ---------- */

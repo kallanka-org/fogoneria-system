@@ -4,9 +4,6 @@ import { useMemo } from "react";
 import type { MenuItem } from "@/lib/dashboard";
 import { MenuPreview } from "@/components/dashboard/MenuPreview";
 import { useCatalogoState } from "@/components/dashboard/providers/catalog";
-import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
-import { MiniBars } from "@/components/dashboard/summaries/charts";
-import { cartaSummary } from "@/components/dashboard/summaries/summary-selectors";
 
 /**
  * Carta Virtual (solo lectura): deriva los platos del maestro
@@ -15,7 +12,6 @@ import { cartaSummary } from "@/components/dashboard/summaries/summary-selectors
 export function CartaVirtualView() {
   const {
     products,
-    categories,
     priceLists,
     priceOf,
     categoryNameOf,
@@ -39,20 +35,11 @@ export function CartaVirtualView() {
     [products, priceOf, categoryNameOf],
   );
 
-  const summary = useMemo(() => cartaSummary(products, categories, priceOf), [products, categories, priceOf]);
-
   return (
     <div>
-      <ModuleSummary
-        kpis={summary.kpis}
-        chartTitle="Platos por categoría"
-        chartSubtitle={`Lista activa: ${activeListName} · cómo está compuesta tu carta`}
-        ariaLabel="Resumen de carta"
-      >
-        <MiniBars data={summary.bars} label="Platos activos por categoría" />
-      </ModuleSummary>
       <p className="text-nav text-ink-400 mb-4">
-        Precios de la lista activa: <strong className="text-ink-900">{activeListName}</strong>
+        Precios de la lista activa: <strong className="text-ink-900">{activeListName}</strong> ·{" "}
+        {menuItems.length} platos activos
       </p>
       <MenuPreview menuItems={menuItems} />
     </div>

@@ -21,7 +21,7 @@ describe('BillingSummary', () => {
       expired: 0,
     });
     render(<BillingSummary />);
-    await waitFor(() => expect(screen.getByText('$480.50')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('S/ 480.50')).toBeTruthy());
     expect(screen.getByText('Facturación')).toBeTruthy();
     expect(screen.getByText('Activas')).toBeTruthy();
   });

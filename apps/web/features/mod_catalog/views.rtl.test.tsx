@@ -89,7 +89,7 @@ describe('ModifiersView', () => {
     );
 
     fireEvent.change(screen.getByPlaceholderText(/Nueva opci/), { target: { value: 'BBQ' } });
-    fireEvent.change(screen.getByPlaceholderText('+$'), { target: { value: '1.5' } });
+    fireEvent.change(screen.getByPlaceholderText('+S/'), { target: { value: '1.5' } });
     fireEvent.click(screen.getByText(/adir/));
     expect(catalogo.actualizarGrupo).toHaveBeenCalled();
   });

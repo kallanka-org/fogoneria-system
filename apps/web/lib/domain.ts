@@ -97,7 +97,7 @@ export type CashShift = {
 /* ---------- Cálculos ---------- */
 
 export function fmtMoney(n: number): string {
-  return `$${n.toFixed(2)}`;
+  return `S/ ${n.toFixed(2)}`;
 }
 
 /** "Hoy 13:42" · "Ayer 20:10" · "5 Oct 09:15" */

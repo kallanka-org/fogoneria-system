@@ -50,7 +50,7 @@ describe('CategoriesView', () => {
     const markup = renderToStaticMarkup(<CategoriesView />);
     expect(markup).toContain('Nueva categoría');
     expect(markup).toContain('Fondos');
-    expect(markup).toContain('Resumen de categorías');
+    expect(markup).toContain('1 categorías en el maestro');
   });
 
   it('un error de carga se muestra', () => {

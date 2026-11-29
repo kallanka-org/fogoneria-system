@@ -131,7 +131,7 @@ describe('SaasPage', () => {
     render(<SaasPage />);
     await waitFor(() => expect(screen.getByText('El Fuego')).toBeTruthy());
     expect(screen.getAllByText('Empresas').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('$299.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('S/ 299.00').length).toBeGreaterThan(0);
     expect(api.empresas).toHaveBeenCalled();
     expect(api.metricas).toHaveBeenCalled();
   });

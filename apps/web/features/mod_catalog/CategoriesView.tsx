@@ -7,8 +7,6 @@ import { Button } from "@/components/ui/Button";
 import { Field, TextInput } from "@/components/ui/fields";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { TableCard, THead, TH, TR, TD, RowActions } from "@/components/ui/data-table";
-import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
-import { MiniBars } from "@/components/dashboard/summaries/charts";
 import { validarCategoria } from "@fogoneria/contracts/mod_catalog";
 import { useCatalogo } from "./hooks";
 
@@ -17,7 +15,6 @@ export function CategoriesView() {
   const {
     categorias,
     platos,
-    resumenCarta,
     notificar,
     guardarCategoria,
     borrarCategoria,
@@ -66,8 +63,6 @@ export function CategoriesView() {
     }
   };
 
-  const summary = resumenCarta;
-
   return (
     <div>
       {error && (
@@ -78,14 +73,6 @@ export function CategoriesView() {
       {cargando && categorias.length === 0 && (
         <p className="text-sm text-ink-400 mb-4">Cargando categorías…</p>
       )}
-      <ModuleSummary
-        kpis={summary.kpis.slice(0, 3).map((k, i) => (i === 1 ? { ...k, value: String(categorias.length), hint: "en maestro" } : k))}
-        chartTitle="Platos por categoría"
-        chartSubtitle="Distribución del maestro"
-        ariaLabel="Resumen de categorías"
-      >
-        <MiniBars data={summary.bars} label="Platos por categoría" />
-      </ModuleSummary>
       <Toolbar
         left={<p className="text-sm text-ink-400">{categorias.length} categorías en el maestro.</p>}
         right={

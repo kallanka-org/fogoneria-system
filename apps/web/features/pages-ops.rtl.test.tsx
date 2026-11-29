@@ -168,45 +168,44 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('InventoryPage', () => {
-  it('muestra la alerta crítica y ajusta stock al alza', () => {
+  it('muestra el conteo crítico y abre el modal de ajuste', () => {
     render(<InventoryPage />);
-    expect(screen.getByText(/nivel crítico/)).toBeTruthy();
-    fireEvent.click(screen.getAllByText('+ Ajustar Stock')[0]!);
-    fireEvent.change(screen.getByPlaceholderText('Ej. 5 o -2'), { target: { value: '5' } });
-    fireEvent.click(screen.getByText('Aplicar ajuste'));
+    expect(screen.getByText(/Filtrar críticos \(1\)/)).toBeTruthy();
+    fireEvent.click(screen.getAllByText('Ajustar')[0]!);
+    fireEvent.change(screen.getByPlaceholderText('10'), { target: { value: '5' } });
+    fireEvent.click(screen.getByText('Aplicar'));
     expect(estado.setIngredients).toHaveBeenCalledWith([
       expect.objectContaining({ id: 1, stock: 10, state: 'Óptimo' }),
       expect.any(Object),
     ]);
     expect(estado.setMovements).toHaveBeenCalled();
-    expect(estado.notify).toHaveBeenCalledWith('Stock ajustado', expect.stringContaining('10 kg'));
+    expect(estado.notify).toHaveBeenCalledWith('Stock actualizado', expect.stringContaining('10 kg'));
   });
 
-  it('descuenta stock sin bajar de cero', () => {
+  it('registra merma sin bajar de cero en modo demo', () => {
     estado.ingredients = [insumo({ stock: 1 })];
     render(<InventoryPage />);
-    fireEvent.click(screen.getByText('+ Ajustar Stock'));
-    fireEvent.change(screen.getByPlaceholderText('Ej. 5 o -2'), { target: { value: '-9' } });
-    fireEvent.click(screen.getByText('Aplicar ajuste'));
+    fireEvent.click(screen.getByText('Ajustar'));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'MERMA' } });
+    fireEvent.change(screen.getByPlaceholderText('10'), { target: { value: '9' } });
+    fireEvent.click(screen.getByText('Aplicar'));
     expect(estado.setIngredients).toHaveBeenCalledWith([
       expect.objectContaining({ stock: 0, state: 'Agotado' }),
     ]);
   });
 
-  it('guarda la ficha técnica del escandallo', () => {
+  it('cambia a la pestaña de escandallos', () => {
     render(<InventoryPage />);
-    fireEvent.click(screen.getByText('Escandallo (ficha técnica)'));
-    fireEvent.change(screen.getByPlaceholderText('Cant.'), { target: { value: '2' } });
-    fireEvent.click(screen.getByText('+ Añadir ingrediente'));
-    expect(screen.getAllByPlaceholderText('Cant.')).toHaveLength(2);
-    fireEvent.click(screen.getByText('Guardar ficha'));
-    expect(estado.notify).toHaveBeenCalledWith('Escandallo guardado', expect.stringContaining('Lomo Saltado'));
+    fireEvent.click(screen.getByText('Escandallos (Recetas)'));
+    expect(screen.getByText(/descuenta automáticamente los insumos/i)).toBeTruthy();
   });
 
-  it('filtra solo los insumos críticos', () => {
+  it('filtra solo los insumos críticos y permite limpiar el filtro', () => {
     render(<InventoryPage onlyCritical />);
     expect(screen.queryByText('Lomo')).toBeNull();
     expect(screen.getByText('Ají')).toBeTruthy();
+    fireEvent.click(screen.getByText(/Solo críticos/));
+    expect(screen.getByText('Lomo')).toBeTruthy();
   });
 });
 
@@ -277,22 +276,21 @@ describe('PromocionesPage', () => {
 describe('GastosPage', () => {
   it('registra un gasto desde la pestaña de gestión', () => {
     render(<GastosPage />);
-    fireEvent.click(screen.getByText('Gastos registrados'));
     expect(screen.getByText(/Total registrado/)).toBeTruthy();
     fireEvent.click(screen.getByText('+ Registrar gasto'));
-    fireEvent.change(screen.getByPlaceholderText('Ej. AgroAndina'), { target: { value: 'Verduras SAC' } });
-    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '150' } });
+    fireEvent.change(screen.getByPlaceholderText('Ej. Reposición de carbón de algarrobo'), {
+      target: { value: 'Verduras SAC' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('120.00'), { target: { value: '150' } });
     fireEvent.click(screen.getByText('Guardar gasto'));
     expect(estado.setExpenses.mock.calls[0]![0][0]).toEqual(
-      expect.objectContaining({ supplier: 'Verduras SAC', amount: '$150.00', status: 'Pagado' }),
+      expect.objectContaining({ supplier: 'Verduras SAC', amount: 'S/ 150.00', status: 'Pendiente' }),
     );
     expect(estado.notify).toHaveBeenCalledWith('Gasto registrado', expect.any(String));
   });
 
   it('bloquea el gasto sin proveedor o monto', () => {
     render(<GastosPage />);
-    fireEvent.click(screen.getAllByText('Registrar gasto')[0]!);
-    expect(screen.getByText('+ Registrar gasto')).toBeTruthy();
     fireEvent.click(screen.getByText('+ Registrar gasto'));
     expect(screen.getByText('Guardar gasto').closest('button')!.disabled).toBe(true);
   });

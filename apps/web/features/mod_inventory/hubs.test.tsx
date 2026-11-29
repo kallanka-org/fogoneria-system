@@ -122,7 +122,9 @@ describe('LoyaltyHubPage', () => {
     const markup = renderToStaticMarkup(<LoyaltyHubPage />);
     expect(markup).toContain('Puntos circulando');
     expect(markup).toContain('Cupones canjeados');
-    expect(markup).toContain('Comensales');
+    expect(markup).toContain('Crear cupón');
+    expect(markup).toContain('Regla de puntos');
+    expect(markup).toContain('Clientes por segmento');
   });
 
   it('sin clientes ni cupones deja los acumulados en cero', () => {

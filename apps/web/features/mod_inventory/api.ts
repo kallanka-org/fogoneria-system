@@ -1,14 +1,5 @@
 /**
- * Cliente del módulo Inventario (semáforo y kardex).
- *
- * Habla con el BFF (`/api/backend`) a través del SDK compartido. La API ya
- * responde camelCase en `/inventory/stock` y `/inventory/movements`, así que
- * el contrato es casi la respuesta tal cual: aquí solo se normaliza el tipo y
- * se arma la fila que pinta la tabla.
- *
- * El maestro de insumos, los ajustes manuales y las recetas siguen en el estado
- * demo de `InventoryProvider` (AYCDS-24): este cliente cubre lo que la API ya
- * expone —semáforo y kardex— sin inventar endpoints.
+ * Cliente del módulo Inventario (semáforo, insumos, kardex y escandallos).
  */
 
 import { createClient, queryString } from '@fogoneria/sdk';
@@ -37,6 +28,41 @@ export type KardexApi = {
   items: MovimientoInventario[];
 };
 
+export type CrearInsumoInput = {
+  nombre: string;
+  categoria?: string;
+  unidad: string;
+  costoPromedio?: number;
+  stockInicial?: number;
+  stockMinimo?: number;
+  sucursalId?: string;
+};
+
+export type RegistrarMovimientoInput = {
+  insumoId: string;
+  tipo: 'ENTRADA' | 'SALIDA' | 'AJUSTE' | 'MERMA';
+  cantidad: number;
+  motivo: string;
+  sucursalId?: string;
+};
+
+export type LineaRecetaApi = {
+  insumoId: string;
+  insumo: string;
+  unidad: string;
+  cantidadPorPlato: number;
+  costoPromedio: number;
+};
+
+export type RecetaPlatoApi = {
+  platoId: string;
+  sku: string | null;
+  nombre: string;
+  activo: boolean;
+  costoReal: number;
+  lineas: LineaRecetaApi[];
+};
+
 export const inventarioApi = {
   async stock(
     params: { sucursalId?: string; estado?: EstadoStock; signal?: AbortSignal } = {},
@@ -48,6 +74,19 @@ export const inventarioApi = {
       })}`,
       { signal: params.signal },
     );
+  },
+
+  async crearInsumo(input: CrearInsumoInput) {
+    return inventarioClient.post<{
+      id: string;
+      nombre: string;
+      categoria: string | null;
+      unidad: string;
+      costoPromedio: number;
+      cantidad: number;
+      stockMinimo: number;
+      sucursalId: string;
+    }>('/inventory/items', input);
   },
 
   async movimientos(params: ListarMovimientosParams = {}): Promise<KardexApi> {
@@ -63,6 +102,24 @@ export const inventarioApi = {
       { signal: params.signal },
     );
   },
+
+  async registrarMovimiento(input: RegistrarMovimientoInput): Promise<MovimientoInventario> {
+    return inventarioClient.post<MovimientoInventario>('/inventory/movements', input);
+  },
+
+  async listarRecetas(signal?: AbortSignal): Promise<{ items: RecetaPlatoApi[] }> {
+    return inventarioClient.get<{ items: RecetaPlatoApi[] }>('/inventory/recipes', { signal });
+  },
+
+  async guardarReceta(
+    platoId: string,
+    lineas: { insumoId: string; cantidadPorPlato: number; unidad?: string }[],
+  ): Promise<{ platoId: string; insumos: number; costoReal: number }> {
+    return inventarioClient.put<{ platoId: string; insumos: number; costoReal: number }>(
+      `/inventory/recipes/${platoId}`,
+      { lineas },
+    );
+  },
 };
 
 /** Semáforo listo para pintar: usa el resumen del servidor o lo recalcula. */
@@ -73,21 +130,23 @@ export function semaforoDeStock(stock: {
   return stock.resumen ?? resumenStock(stock.items);
 }
 
-/**
- * Fila del kardex para la tabla. `MERMA` se muestra como `Ajuste`: para el
- * almacenero es una corrección de stock, no una venta.
- */
+/** Fila del kardex para la tabla (compatible con StockMovement). */
 export function kardexRowFromApi(
   movimiento: MovimientoInventario,
   indice: number,
-): StockMovement {
+): StockMovement & { stockResultante?: string; rawType?: string } {
   const etiqueta = etiquetaTipoMovimiento(movimiento.tipo);
   return {
     id: indice + 1,
     datetime: fmtDateTime(movimiento.fecha),
     type: etiqueta === 'Merma' ? 'Ajuste' : etiqueta,
+    rawType: etiqueta,
     ingredient: movimiento.insumo,
     qty: movimientoCantidadLabel(movimiento),
+    stockResultante:
+      movimiento.stockResultante != null
+        ? `${movimiento.stockResultante} ${movimiento.unidad}`.trim()
+        : '—',
     reason:
       movimiento.motivo ??
       (movimiento.orden ? `Comanda ${movimiento.orden}` : 'Sin motivo'),

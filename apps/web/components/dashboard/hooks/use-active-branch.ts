@@ -11,3 +11,8 @@ export function useActiveBranchId(): string | null {
   const { activeBranchId, isGeneral } = useTenant();
   return isGeneral ? null : activeBranchId;
 }
+
+/** Sucursal concreta para escrituras, incluso desde la vista `todas`. */
+export function useWriteBranchId(): string {
+  return useTenant().writeBranchId;
+}

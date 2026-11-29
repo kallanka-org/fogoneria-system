@@ -12,6 +12,7 @@ import { createClient, queryString } from '@fogoneria/sdk';
 import { ultimosDias } from '@fogoneria/kernel';
 import {
   DIAS_VISTA_BI,
+  type BiInsights,
   type CobroMetodo,
   type Pnl,
   type PnlDia,
@@ -75,5 +76,9 @@ export const biApi = {
       { signal },
     );
     return itemsDe(reporte);
+  },
+
+  async insights(rango: RangoBi, signal?: AbortSignal): Promise<BiInsights> {
+    return biClient.get<BiInsights>(`/bi/insights${rangoQuery(rango)}`, { signal });
   },
 };

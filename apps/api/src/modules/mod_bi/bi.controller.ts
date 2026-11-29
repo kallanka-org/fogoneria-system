@@ -34,4 +34,13 @@ export class BiController {
   salesByMethod(@Query() query: RangoBiQueryDto) {
     return this.biService.salesByMethod(query);
   }
+
+  @Get('insights')
+  @ApiOperation({
+    summary:
+      'Indicadores extendidos: horas pico, categorías, canales, gastos por categoría, meseros y mermas',
+  })
+  insights(@Query() query: RangoBiQueryDto) {
+    return this.biService.insights(query);
+  }
 }

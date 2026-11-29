@@ -27,6 +27,10 @@ export type Pnl = {
   margen: number;
   /** Traspaso al personal: se informa aparte porque no es ingreso. */
   propinas: number;
+  ordenes?: number;
+  ticketPromedio?: number;
+  margenPct?: number;
+  mermasCosto?: number;
 };
 
 export type PnlDia = {
@@ -42,12 +46,60 @@ export type PlatoTop = {
   nombre: string;
   unidades: number;
   ingresos: number;
+  costo?: number;
+  margen?: number;
 };
 
 export type CobroMetodo = {
   metodo: string;
   cobros: number;
   monto: number;
+};
+
+export type VentaHora = {
+  hora: number;
+  ordenes: number;
+  ventas: number;
+};
+
+export type VentaCategoria = {
+  categoria: string;
+  unidades: number;
+  ingresos: number;
+};
+
+export type VentaCanal = {
+  canal: string;
+  ordenes: number;
+  ventas: number;
+};
+
+export type GastoCategoria = {
+  categoria: string;
+  monto: number;
+};
+
+export type RendimientoMesero = {
+  meseroId: string | null;
+  nombre: string;
+  ordenes: number;
+  ventas: number;
+  ticketPromedio: number;
+  propinas: number;
+};
+
+export type BiInsights = {
+  desde: string;
+  hasta: string;
+  sucursalId: string | null;
+  ordenes: number;
+  ticketPromedio: number;
+  mermasCosto: number;
+  porHora: VentaHora[];
+  porCategoria: VentaCategoria[];
+  porCanal: VentaCanal[];
+  gastosPorCategoria: GastoCategoria[];
+  porMesero: RendimientoMesero[];
 };
 
 export type ReporteBi<T> = {

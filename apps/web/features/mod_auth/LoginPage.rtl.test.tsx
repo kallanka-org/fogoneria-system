@@ -134,10 +134,12 @@ describe('LoginPage', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('enlaza la recuperación de contraseña', () => {
+  it('enlaza la recuperación y no muestra términos', () => {
     render(<LoginPage />);
     expect(screen.getByText('¿Olvidaste tu contraseña?').closest('a')?.getAttribute('href')).toBe(
       '/recuperar',
     );
+    expect(screen.queryByText('Términos y Condiciones')).toBeNull();
+    expect(document.querySelector('a[href="/terminos"]')).toBeNull();
   });
 });

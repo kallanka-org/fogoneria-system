@@ -65,6 +65,10 @@ export function useAttendance() {
 
   const marcar = useCallback(
     async (empleado: Empleado, estado: EstadoAsistencia) => {
+      if (!activeBranchId) {
+        notify('Elige una sucursal', 'La asistencia se registra por sucursal.');
+        return;
+      }
       try {
         await rrhhApi.marcar({
           empleadoId: empleado.id,
@@ -83,6 +87,10 @@ export function useAttendance() {
 
   const marcarSalida = useCallback(
     async (empleado: Empleado, marca: Asistencia) => {
+      if (!activeBranchId) {
+        notify('Elige una sucursal', 'La asistencia se registra por sucursal.');
+        return;
+      }
       try {
         await rrhhApi.marcar({
           empleadoId: empleado.id,
@@ -101,6 +109,10 @@ export function useAttendance() {
   );
 
   const calcularPozo = useCallback(async () => {
+    if (!activeBranchId) {
+      notify('Elige una sucursal', 'El pozo de propinas se calcula por sucursal.');
+      return;
+    }
     try {
       const pozo = await rrhhApi.calcularPozo({
         fecha,

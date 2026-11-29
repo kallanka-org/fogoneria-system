@@ -558,17 +558,25 @@ export class CrmService extends TenantScopedService {
       return { registrado: true };
     }
 
-    const created = await this.prisma.raw.clientes.create({
-      data: {
-        empresa_id: empresa.id,
-        nombre: dto.nombre.trim(),
-        telefono,
-        segmento: 'NUEVO',
-        visitas: 0,
-        puntos: 0,
-      },
-      select: { id: true },
-    });
+    let created: { id: string };
+    try {
+      created = await this.prisma.raw.clientes.create({
+        data: {
+          empresa_id: empresa.id,
+          nombre: dto.nombre.trim(),
+          telefono,
+          segmento: 'NUEVO',
+          visitas: 0,
+          puntos: 0,
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      // Dos afiliaciones simultáneas del mismo teléfono: la segunda no es un
+      // error para el comensal, ya quedó registrado por la primera.
+      if (isUniqueViolation(error)) return { registrado: true };
+      throw error;
+    }
 
     await this.audit.record({
       empresaId: empresa.id,

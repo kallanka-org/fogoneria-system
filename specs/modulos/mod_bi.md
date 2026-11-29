@@ -29,6 +29,7 @@ Reglas:
 - Rango **obligatorio** `desde`/`hasta`, ≤366 días; la sucursal sale del token (`ADMIN_GLOBAL` puede omitirla para el agregado).
 - Consulta las vistas con SQL crudo **dentro de la transacción del request**: son `security_invoker`; fuera devolverían 0 filas.
 - `insights` usa el mismo rango/sucursal y devuelve series para Recharts; la UI permite exportar a Excel (`.xlsx`) y CSV.
+- El dashboard de inicio pide el BI **de la sucursal activa** cuando hay una concreta y solo usa el agregado de empresa en la vista `todas`; así el nombre del encabezado y las cifras coinciden.
 - Venta = comandas `PAGADA`/`CERRADA`; margen = ventas − gastos pagados; **la propina no es ingreso**.
 - Comprobado se informa aparte (conciliación SUNAT), no es un error.
 

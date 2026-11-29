@@ -112,22 +112,6 @@ describeDb('RRHH: turnos, asistencia y propinas (AYCDS-33)', () => {
     return orden;
   }
 
-  function buildStaff(): StaffService {
-    return new StaffService(
-      { scoped: db } as unknown as PrismaService,
-      {
-        get: () => ({
-          empresaId: tenant.empresaId,
-          sucursalId: tenant.sucursalId,
-          userId: tenant.usuarioId,
-          rol: 'GERENTE_SUCURSAL',
-          bypass: false,
-        }),
-      } as unknown as TenantContextService,
-      { record: async () => undefined } as unknown as AuditService,
-    );
-  }
-
   async function conTenant<T>(fn: (staff: StaffService) => Promise<T>): Promise<T> {
     return db.$transaction(async (tx) => {
       await asTenant(tx, {

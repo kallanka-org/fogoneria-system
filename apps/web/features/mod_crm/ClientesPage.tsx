@@ -11,7 +11,7 @@ import { Toolbar } from "@/components/ui/Toolbar";
 import { useSession } from "@/components/dashboard/providers/session";
 import { useNotifications } from "@/components/dashboard/providers/notifications";
 import { useCrm } from "@/features/mod_crm/provider";
-import { useActiveBranchId } from "@/components/dashboard/hooks/use-active-branch";
+import { useTenant } from "@/features/mod_tenant/provider";
 import type { Customer } from "@/lib/erp";
 import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
 import { MiniDonut } from "@/components/dashboard/summaries/charts";
@@ -48,7 +48,7 @@ export function ClientesPage() {
   const { hasSession, currentUser } = useSession();
   const { customers, setCustomers } = useCrm();
   const { notify } = useNotifications();
-  const activeBranchId = useActiveBranchId();
+  const { writeBranchId } = useTenant();
   const [qrOpen, setQrOpen] = useState(false);
   const [apiRows, setApiRows] = useState<Cliente[]>([]);
   const [query, setQuery] = useState("");
@@ -145,7 +145,7 @@ export function ClientesPage() {
         tipo: pointsForm.tipo,
         puntos,
         // ADMIN_GLOBAL no lleva sucursal en el token: la manda la UI (AYCDS-31).
-        ...(activeBranchId ? { sucursalId: activeBranchId } : {}),
+        sucursalId: writeBranchId,
         ...(pointsForm.motivo.trim() ? { motivo: pointsForm.motivo.trim() } : {}),
       });
       notify(

@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -41,6 +42,7 @@ export class CreateInventoryItemDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(1_000_000)
   costoPromedio?: number;
 
   @ApiPropertyOptional({ example: 10 })
@@ -48,6 +50,7 @@ export class CreateInventoryItemDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(1_000_000)
   stockInicial?: number;
 
   @ApiPropertyOptional({ example: 5 })
@@ -55,6 +58,7 @@ export class CreateInventoryItemDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(1_000_000)
   stockMinimo?: number;
 
   @ApiPropertyOptional()
@@ -76,6 +80,7 @@ export class CreateManualMovementDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(1_000_000)
   cantidad!: number;
 
   @ApiProperty({ example: 'Compra a proveedor semanal' })
@@ -99,6 +104,7 @@ export class RecipeLineDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0.001)
+  @Max(10_000)
   cantidadPorPlato!: number;
 
   @ApiPropertyOptional({ example: 'kg' })

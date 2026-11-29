@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { diaCorto } from "@fogoneria/kernel";
+import { DIAS_VISTA_BI } from "@fogoneria/contracts/mod_bi";
 import { useBi } from "@/features/mod_bi";
 import { useLiveData } from "@/components/dashboard/providers/live";
 import { useBranchScope } from "@/components/dashboard/hooks/use-branch-scope";
@@ -30,9 +31,13 @@ const QUICK_LINKS = [
 
 /** Dashboard operativo real del restaurante (sin métricas ficticias de tráfico web). */
 export function DashboardOverview() {
-  const { activeBranch } = useBranchScope();
+  const { activeBranch, activeBranchId } = useBranchScope();
   const { orders, tables, reservations } = useLiveData();
-  const { pnl, serie, platos } = useBi();
+  // La vista `todas` (o un id que no es UUID) pide el agregado de la empresa;
+  // con una sucursal concreta el BI se acota para que las cifras coincidan
+  // con el nombre que se muestra en el encabezado.
+  const biBranchId = activeBranchId && activeBranchId.length > 20 ? activeBranchId : undefined;
+  const { pnl, serie, platos } = useBi(DIAS_VISTA_BI, biBranchId);
 
   const activeOrders = orders.filter(
     (o) => o.status === "pendiente" || o.status === "cocina" || o.status === "listo",

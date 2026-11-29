@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { lastValueFrom, of } from 'rxjs';
-import type { CallHandler, ExecutionContext } from '@nestjs/common';
+import { ForbiddenException, type CallHandler, type ExecutionContext } from '@nestjs/common';
 import { TenantContextInterceptor } from './tenant.interceptor.js';
 import type { TenantContextService } from './tenant-context.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -15,12 +15,13 @@ function handler(): CallHandler {
   return { handle: () => of({ ok: true }) };
 }
 
-function build() {
+function build(empresa: { estado: string } | null = { estado: 'ACTIVE' }) {
   const tenantContext = {
     run: vi.fn((_tenant: unknown, cb: () => unknown) => cb()),
   };
   const prisma = {
     runWithTenant: vi.fn((_tenant: unknown, cb: () => unknown) => cb()),
+    raw: { empresas: { findFirst: vi.fn().mockResolvedValue(empresa) } },
   };
   return {
     interceptor: new TenantContextInterceptor(
@@ -71,5 +72,21 @@ describe('TenantContextInterceptor', () => {
       expect.objectContaining({ bypass: true }),
       expect.any(Function),
     );
+  });
+
+  it('falla cerrado si la empresa de la sesión ya no existe', async () => {
+    const { interceptor } = build(null);
+    const user = { sub: 'u-1', empresaId: 'e-1', sucursalId: 's-1', rol: 'MESERO' };
+    await expect(
+      lastValueFrom(interceptor.intercept(context(user), handler())),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rechaza una empresa suspendida', async () => {
+    const { interceptor } = build({ estado: 'SUSPENDED' });
+    const user = { sub: 'u-1', empresaId: 'e-1', sucursalId: 's-1', rol: 'MESERO' };
+    await expect(
+      lastValueFrom(interceptor.intercept(context(user), handler())),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

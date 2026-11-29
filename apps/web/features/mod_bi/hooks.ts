@@ -41,7 +41,7 @@ function mensaje(error: unknown): string {
 
 export type UseBiInput = number | RangoBi;
 
-export function useBi(input: UseBiInput = DIAS_VISTA_BI) {
+export function useBi(input: UseBiInput = DIAS_VISTA_BI, branchId?: string | null) {
   const { hasSession } = useSession();
   const [datos, setDatos] = useState<BiData>(VACIO);
   const [loading, setLoading] = useState(false);
@@ -51,7 +51,7 @@ export function useBi(input: UseBiInput = DIAS_VISTA_BI) {
   const dias = isNumber ? input : DIAS_VISTA_BI;
   const desdeParam = isNumber ? undefined : input.desde;
   const hastaParam = isNumber ? undefined : input.hasta;
-  const sucursalParam = isNumber ? undefined : input.sucursalId ?? undefined;
+  const sucursalParam = isNumber ? (branchId ?? undefined) : (input.sucursalId ?? undefined);
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {

@@ -81,6 +81,10 @@ export function TipsPage() {
   }
 
   const handleCalcular = async () => {
+    if (!activeBranchId) {
+      notify("Elige una sucursal", "El pozo de propinas se calcula por sucursal.");
+      return;
+    }
     setBusy(true);
     try {
       const pozo = await rrhhApi.calcularPozo({

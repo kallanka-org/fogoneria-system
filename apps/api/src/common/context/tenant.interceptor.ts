@@ -55,7 +55,10 @@ export class TenantContextInterceptor implements NestInterceptor {
               where: { id: tenant.empresaId, deleted_at: null },
               select: { estado: true },
             });
-            if (empresa && BLOCKED_TENANT_STATES.has(empresa.estado)) {
+            if (!empresa) {
+              throw new ForbiddenException('La empresa de tu sesión no está disponible.');
+            }
+            if (BLOCKED_TENANT_STATES.has(empresa.estado)) {
               throw new ForbiddenException(
                 'La cuenta de tu empresa está suspendida o expirada.',
               );

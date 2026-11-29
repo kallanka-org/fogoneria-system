@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { QrCode } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Field, Select, TextInput } from "@/components/ui/fields";
@@ -26,6 +27,7 @@ import {
   type TipoMovimientoPuntos,
 } from "@fogoneria/contracts/mod_crm";
 import { crmApi } from "./api";
+import { ClubQrModal } from "./ClubQrModal";
 
 const segmentTone = { VIP: "dark", Frecuente: "success", Nuevo: "neutral" } as const;
 
@@ -43,10 +45,11 @@ function toCustomer(cliente: Cliente): Customer {
 
 /** Maestro de Clientes: comensales identificados con puntos y segmento (AYCDS-40). */
 export function ClientesPage() {
-  const { hasSession } = useSession();
+  const { hasSession, currentUser } = useSession();
   const { customers, setCustomers } = useCrm();
   const { notify } = useNotifications();
   const activeBranchId = useActiveBranchId();
+  const [qrOpen, setQrOpen] = useState(false);
   const [apiRows, setApiRows] = useState<Cliente[]>([]);
   const [query, setQuery] = useState("");
   const [segmento, setSegmento] = useState<SegmentoCliente | "">("");
@@ -174,29 +177,42 @@ export function ClientesPage() {
 
       <Toolbar
         left={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
             <TextInput
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar por nombre o teléfono"
               aria-label="Buscar cliente"
+              className="w-full sm:w-64"
             />
             <Select
               value={segmento}
               onChange={(e) => setSegmento(e.target.value as SegmentoCliente | "")}
               aria-label="Filtrar por segmento"
+              className="w-full sm:w-48"
             >
               <option value="">Todos los segmentos</option>
               <option value="NUEVO">Nuevos</option>
               <option value="FRECUENTE">Frecuentes</option>
               <option value="VIP">VIP</option>
             </Select>
-            <p className="text-sm text-ink-400">{rows.length} clientes</p>
+            <p className="text-sm text-ink-400 whitespace-nowrap">{rows.length} clientes</p>
             {apiError && <span className="text-sm text-danger">{apiError}</span>}
           </div>
         }
-        right={<Button onClick={() => setModalOpen(true)}>+ Nuevo cliente</Button>}
+        right={
+          <div className="flex items-center gap-2">
+            {(currentUser?.role === "admin" || currentUser?.role === "sucursal") &&
+              currentUser.empresaId && (
+                <Button variant="secondary" onClick={() => setQrOpen(true)}>
+                  <QrCode size={15} className="mr-1.5" />
+                  QR de afiliación
+                </Button>
+              )}
+            <Button onClick={() => setModalOpen(true)}>+ Nuevo cliente</Button>
+          </div>
+        }
       />
 
       <TableCard>
@@ -382,6 +398,13 @@ export function ClientesPage() {
             </div>
           </div>
         </Modal>
+      )}
+      {qrOpen && currentUser?.empresaId && (
+        <ClubQrModal
+          empresaId={currentUser.empresaId}
+          restaurantName="Fogonería"
+          onClose={() => setQrOpen(false)}
+        />
       )}
     </div>
   );

@@ -492,4 +492,78 @@ export class CrmService extends TenantScopedService {
       umbral_vip: config.umbral_vip,
     };
   }
+
+  /** Información pública del club de un restaurante para la landing del QR. */
+  async getPublicClub(empresaId: string) {
+    const empresa = await this.prisma.raw.empresas.findFirst({
+      where: {
+        id: empresaId,
+        deleted_at: null,
+        estado: { in: ['ACTIVE', 'TRIAL'] },
+      },
+      select: { id: true, nombre_comercial: true, nombre_legal: true },
+    });
+    if (!empresa) {
+      throw new NotFoundException('Restaurante no disponible para afiliación');
+    }
+    const cfg = await this.configDe(empresa.id);
+    return {
+      empresaId: empresa.id,
+      nombre: empresa.nombre_comercial || empresa.nombre_legal,
+      puntosPorMoneda: cfg.puntos_por_moneda,
+      umbralFrecuente: cfg.umbral_frecuente,
+      umbralVip: cfg.umbral_vip,
+    };
+  }
+
+  /** Auto-afiliación idempotente de un comensal desde el QR público de mesa. */
+  async joinPublicClub(empresaId: string, dto: CreateCustomerDto) {
+    const empresa = await this.prisma.raw.empresas.findFirst({
+      where: {
+        id: empresaId,
+        deleted_at: null,
+        estado: { in: ['ACTIVE', 'TRIAL'] },
+      },
+      select: { id: true },
+    });
+    if (!empresa) {
+      throw new NotFoundException('Restaurante no disponible para afiliación');
+    }
+
+    const telefono = dto.telefono.trim();
+    const existing = await this.prisma.raw.clientes.findFirst({
+      where: { empresa_id: empresa.id, telefono, deleted_at: null },
+      select: {
+        id: true,
+        nombre: true,
+        telefono: true,
+        segmento: true,
+        puntos: true,
+        visitas: true,
+      },
+    });
+    if (existing) {
+      return { alreadyRegistered: true, cliente: existing };
+    }
+
+    const created = await this.prisma.raw.clientes.create({
+      data: {
+        empresa_id: empresa.id,
+        nombre: dto.nombre.trim(),
+        telefono,
+        segmento: 'NUEVO',
+        visitas: 0,
+        puntos: 0,
+      },
+      select: {
+        id: true,
+        nombre: true,
+        telefono: true,
+        segmento: true,
+        puntos: true,
+        visitas: true,
+      },
+    });
+    return { alreadyRegistered: false, cliente: created };
+  }
 }

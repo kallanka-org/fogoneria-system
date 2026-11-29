@@ -13,7 +13,6 @@ import { usePromotions } from "@/features/mod_promotions/provider";
 import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
 import { MiniBars } from "@/components/dashboard/summaries/charts";
 import { combosSummary } from "@/components/dashboard/summaries/summary-selectors";
-import { HubBlocks } from "@/components/dashboard/workspace-ui";
 
 /** Combos: paquetes de productos con precio fijo. */
 export function CombosPage() {
@@ -104,7 +103,7 @@ export function CombosPage() {
               ))}
             </ul>
             <div className="flex items-center justify-between pt-3 border-t border-ink-900/[0.06]">
-              <span className="text-sm font-medium text-ink-900 tnum">${c.price.toFixed(2)}</span>
+              <span className="text-sm font-medium text-ink-900 tnum">S/ {c.price.toFixed(2)}</span>
               <button
                 type="button"
                 onClick={() => openEdit(c.id)}
@@ -115,16 +114,6 @@ export function CombosPage() {
             </div>
           </Card>
         ))}
-      </div>
-
-      <div className="mt-8">
-      <HubBlocks
-        acceso={[{ label: "Nuevo combo", onSelect: openCreate }]}
-        informes={[
-          { label: "Precio por combo", href: "#combos-resumen" },
-          { label: "Maestro de combos", href: "#combos-maestro" },
-        ]}
-      />
       </div>
 
       {modalOpen && (
@@ -158,7 +147,7 @@ export function CombosPage() {
               </Field>
             </div>
             <div>
-              <Field label="Precio fijo ($)">
+              <Field label="Precio fijo (S/)">
                 <TextInput
                   type="number"
                   value={form.price}

@@ -9,7 +9,9 @@ export function createPrismaMock(): Record<string, unknown> {
         update: vi.fn(),
       },
       empresas: {
-        findFirst: vi.fn(),
+        // El interceptor de tenant valida el estado de la empresa en cada
+        // request autenticado; el mock arranca con una empresa activa.
+        findFirst: vi.fn().mockResolvedValue({ estado: 'ACTIVE' }),
         findMany: vi.fn(),
         count: vi.fn(),
         aggregate: vi.fn(),

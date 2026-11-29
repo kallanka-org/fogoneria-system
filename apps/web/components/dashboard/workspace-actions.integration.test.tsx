@@ -451,7 +451,7 @@ describe('acciones del workspace (con sesión real)', () => {
       });
     });
 
-    await waitFor(() => expect(api.updateOrderStatus).toHaveBeenCalledWith('o-1', 'PAGADA'));
+    await waitFor(() => expect(api.updateOrderStatus).toHaveBeenCalledWith('o-1', 'CERRADA'));
   });
 });
 
@@ -846,5 +846,65 @@ describe('acciones del workspace (modo demo)', () => {
       (recibo1 as { id?: string } | null)?.id,
     );
     await waitFor(() => expect(api.port.enviar).toHaveBeenCalledTimes(2));
+  });
+
+  it('al cobrar una cuenta con sesión cierra la comanda con CERRADA y refresca mesas', async () => {
+    sesion.currentUser = {
+      id: 'u-1',
+      name: 'Diego',
+      role: 'sucursal',
+      empresaId: 'emp-1',
+      branchId: 'miraflores',
+      initials: 'DI',
+      email: 'diego@fogoneria.pe',
+    };
+    sesion.hasSession = true;
+    api.listOrders.mockResolvedValue({
+      items: [{ id: 'ord-1', estado: 'ENTREGADO', mesa_id: 'mesa-uuid-1', numero_orden: 'ORD-1', origen: 'MESA', total: 24.9, created_at: '2026-11-24T12:00:00.000Z', detalles_orden: [] }],
+      total: 1,
+    });
+    api.listTables.mockResolvedValue([
+      { id: 'mesa-uuid-1', numero: '1', capacidad: 4, zona: 'Salón', forma: 'RECTANGULAR', estado: 'OCUPADA', sucursal_id: 'miraflores' },
+    ]);
+    api.listReservations.mockResolvedValue({ items: [], total: 0 });
+    api.getOrder.mockResolvedValue({ id: 'ord-1', estado: 'ENTREGADO' });
+    api.updateOrderStatus.mockResolvedValue({ id: 'ord-1', estado: 'CERRADA' });
+
+    montar();
+    await waitFor(() => expect(api.listTables).toHaveBeenCalledTimes(1));
+
+    let cuentaId = '';
+    act(() => {
+      cuentaId =
+        ctx.openAccount({
+          tableId: 1,
+          tableApiId: 'mesa-uuid-1',
+          label: 'Mesa 1',
+          customer: 'Ana',
+          waiter: 'Diego',
+        }) ?? '';
+      ctx.addAccountItems(cuentaId, [item()]);
+    });
+
+    api.listTables.mockResolvedValue([
+      { id: 'mesa-uuid-1', numero: '1', capacidad: 4, zona: 'Salón', forma: 'RECTANGULAR', estado: 'LIBRE', sucursal_id: 'miraflores' },
+    ]);
+
+    act(() => {
+      ctx.checkoutAccount({
+        accountId: cuentaId,
+        payments: pagos(24.9),
+        tip: 0,
+        receiptType: '03',
+        docType: '',
+        docNumber: '',
+        customerId: null,
+        couponCode: null,
+      });
+    });
+
+    await waitFor(() => expect(api.updateOrderStatus).toHaveBeenCalledWith('ord-1', 'CERRADA'));
+    await waitFor(() => expect(api.listTables.mock.calls.length).toBeGreaterThanOrEqual(2));
+    expect(api.updateOrderStatus).not.toHaveBeenCalledWith('ord-1', 'PAGADA');
   });
 });

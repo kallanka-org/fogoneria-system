@@ -213,6 +213,23 @@ describe('OrdersService (AYCDS-20)', () => {
     expect(prisma.scoped.ordenes.create).not.toHaveBeenCalled();
   });
 
+  it('rechaza una mesa reservada', async () => {
+    prisma.scoped.mesas.findFirst.mockResolvedValue({
+      id: MESA,
+      sucursal_id: 's1',
+      estado: 'RESERVADA',
+    });
+    const service = buildService();
+
+    await expect(
+      service.create({
+        mesaId: MESA,
+        items: [{ tipo: 'PLATO', platoId: PLATO, cantidad: 1 }],
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.scoped.ordenes.create).not.toHaveBeenCalled();
+  });
+
   it('rechaza un plato sin precio en la lista', async () => {
     pricing.resolvePrices.mockResolvedValue({ listaId: 'l1', precios: new Map() });
     const service = buildService();

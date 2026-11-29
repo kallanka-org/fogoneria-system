@@ -24,10 +24,12 @@ import {
   canMarkEntregado,
   canOpenAccount,
 } from "@/lib/permissions";
+import { useWaiterPermissions } from "@/lib/waiter-permissions";
 
 /** Panel del mesero: cuentas por mesa (POS) y estados de sus comandas. */
 export function MozoView() {
   const { currentUser } = useSession();
+  const { permissions: waiterPerms } = useWaiterPermissions(currentUser?.empresaId);
   const accounts = useAccountsScope();
   const { openAccount, advanceOrder } = useWorkspaceActions();
   const {
@@ -54,6 +56,10 @@ export function MozoView() {
   const [apiTables, setApiTables] = useState<ApiTable[] | null>(null);
   const [tablesError, setTablesError] = useState<string | null>(null);
   const [customer, setCustomer] = useState("");
+  const [affiliateOpen, setAffiliateOpen] = useState(false);
+  const [affName, setAffName] = useState("");
+  const [affPhone, setAffPhone] = useState("");
+  const [affSaving, setAffSaving] = useState(false);
   const [pendingAnular, setPendingAnular] = useState<Order | null>(null);
   const [pendingDeliver, setPendingDeliver] = useState<Order | null>(null);
 
@@ -95,11 +101,29 @@ export function MozoView() {
   const createAccount = () => {
     const apiTable = apiTables?.find((t) => t.id === mesaApiId) ?? null;
     const table = tables.find((t) => String(t.id) === mesaId) ?? null;
+    if (
+      (hasSession && apiTable?.estado === "RESERVADA") ||
+      (!hasSession && (table?.status === "reservada" || table?.blocked))
+    ) {
+      notify("Mesa reservada", "No se puede utilizar esta mesa porque está reservada.");
+      return;
+    }
+    const alreadyOpen = openAccounts.some(
+      (a) =>
+        (hasSession && apiTable && a.tableApiId === apiTable.id) ||
+        (!hasSession && table && a.tableId === table.id),
+    );
+    if ((hasSession && apiTable?.estado === "OCUPADA") || alreadyOpen) {
+      notify("Mesa ocupada", "Ya existe una cuenta abierta para esta mesa.");
+      return;
+    }
     const num = apiTable ? Number.parseInt(apiTable.numero.replace(/\D/g, ""), 10) : null;
     const tableId = hasSession ? (num && !Number.isNaN(num) ? num : (table?.id ?? null)) : (table?.id ?? null);
     const label = hasSession
       ? apiTable
-        ? (apiTable.numero.startsWith("Mesa") ? apiTable.numero : `Mesa ${apiTable.numero}`)
+        ? (/^[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(apiTable.numero.trim())
+            ? apiTable.numero.trim()
+            : `Mesa ${apiTable.numero.trim()}`)
         : "Para llevar"
       : (table?.label ?? "Para llevar");
     const id = openAccount({
@@ -126,8 +150,42 @@ export function MozoView() {
     return found ? priceOf(found.id) : null;
   };
 
+  const affiliateCustomer = async () => {
+    if (!affName.trim() || !affPhone.trim()) return;
+    if (!hasSession) {
+      notify("Cliente afiliado", `${affName.trim()} (${affPhone.trim()}) ya acumula puntos.`);
+      setAffiliateOpen(false);
+      setAffName("");
+      setAffPhone("");
+      return;
+    }
+    setAffSaving(true);
+    try {
+      const res = await fetch("/api/backend/crm/customers", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ nombre: affName.trim(), telefono: affPhone.trim() }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(data.message ?? "No se pudo afiliar al cliente.");
+      }
+      notify("Cliente afiliado", `${affName.trim()} ya puede acumular puntos y reservar.`);
+      setAffiliateOpen(false);
+      setAffName("");
+      setAffPhone("");
+    } catch (err) {
+      notify(
+        "No se pudo afiliar",
+        err instanceof Error ? err.message : "Revisa el número de celular.",
+      );
+    } finally {
+      setAffSaving(false);
+    }
+  };
+
   const anular = (order: Order) => {
-    if (!canAnularPendiente(role, order, me)) return;
+    if (!canAnularPendiente(role, order, me, waiterPerms)) return;
     setPendingAnular(null);
     void advanceOrder(order, "anulado").then((ok) => {
       if (ok) notify("Comanda anulada", `${order.id} · ${order.customer}`);
@@ -180,9 +238,18 @@ export function MozoView() {
             </Badge>
           )}
           {tab === "cuentas" && canOpen && (
-            <Button onClick={() => setNewOpen(true)} className="min-h-12">
-              + Nueva cuenta
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setAffiliateOpen(true)}
+                className="min-h-12"
+              >
+                Afiliar cliente
+              </Button>
+              <Button onClick={() => setNewOpen(true)} className="min-h-12">
+                + Nueva cuenta
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -289,7 +356,7 @@ export function MozoView() {
                 })}
               </ul>
               <p className="text-sm font-medium text-ink-900 tnum mt-2">Total {fmtMoney(o.amount)}</p>
-              {o.status === "pendiente" && canAnularPendiente(role, o, me) && (
+              {o.status === "pendiente" && canAnularPendiente(role, o, me, waiterPerms) && (
                 <button
                   type="button"
                   onClick={() => setPendingAnular(o)}
@@ -306,6 +373,48 @@ export function MozoView() {
             </Card>
           ))}
         </div>
+      )}
+
+      {affiliateOpen && (
+        <Modal
+          onClose={() => setAffiliateOpen(false)}
+          title="Afiliar cliente al club"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setAffiliateOpen(false)}>
+                Cancelar
+              </Button>
+              <Button
+                disabled={affSaving || !affName.trim() || !affPhone.trim()}
+                onClick={() => void affiliateCustomer()}
+              >
+                {affSaving ? "Afiliando…" : "Afiliar cliente"}
+              </Button>
+            </>
+          }
+        >
+          <div className="grid grid-cols-1 gap-4">
+            <Field label="Nombre del cliente">
+              <TextInput
+                type="text"
+                value={affName}
+                onChange={(e) => setAffName(e.target.value)}
+                placeholder="Ej. Sebastián Torres"
+              />
+            </Field>
+            <Field
+              label="Celular / WhatsApp"
+              hint="Quedará registrado en Comensales para acumular puntos y hacer reservas."
+            >
+              <TextInput
+                type="tel"
+                value={affPhone}
+                onChange={(e) => setAffPhone(e.target.value)}
+                placeholder="+51 987 654 321"
+              />
+            </Field>
+          </div>
+        </Modal>
       )}
 
       {newOpen && (
@@ -334,11 +443,24 @@ export function MozoView() {
                 ) : (
                   <Select value={mesaApiId} onChange={(e) => setMesaApiId(e.target.value)}>
                     <option value="">Para llevar</option>
-                    {apiTables.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        Mesa {t.numero} · {t.zona ?? "Salón"} · {t.estado.toLowerCase()}
-                      </option>
-                    ))}
+                    {apiTables.map((t) => {
+                      const reservada = t.estado === "RESERVADA";
+                      const tieneCuenta = openAccounts.some((a) => a.tableApiId === t.id);
+                      const ocupada = t.estado === "OCUPADA" || tieneCuenta;
+                      const displayLabel = /^[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(t.numero.trim())
+                        ? t.numero.trim()
+                        : `Mesa ${t.numero.trim()}`;
+                      return (
+                        <option key={t.id} value={t.id} disabled={reservada || ocupada}>
+                          {displayLabel} · {t.zona ?? "Salón"} ·{" "}
+                          {reservada
+                            ? "reservada (no disponible)"
+                            : ocupada
+                              ? "ocupada (cuenta abierta)"
+                              : t.estado.toLowerCase()}
+                        </option>
+                      );
+                    })}
                   </Select>
                 )}
                 {tablesError && (
@@ -351,11 +473,15 @@ export function MozoView() {
               <Field label="Mesa" hint="Sin mesa seleccionada = pedido para llevar.">
                 <Select value={mesaId} onChange={(e) => setMesaId(e.target.value)}>
                   <option value="">Para llevar</option>
-                  {tables.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label} · {t.zone} · {t.status}
-                    </option>
-                  ))}
+                  {tables.map((t) => {
+                    const reservada = t.status === "reservada" || Boolean(t.blocked);
+                    return (
+                      <option key={t.id} value={t.id} disabled={reservada}>
+                        {t.label} · {t.zone} ·{" "}
+                        {reservada ? "reservada (no disponible)" : t.status}
+                      </option>
+                    );
+                  })}
                 </Select>
               </Field>
             )}

@@ -84,7 +84,7 @@ function useWorkspaceActionsValue() {
   const { setTickets, resetTickets } = useTickets();
   const { resetReservations } = useReservations();
   const { products, refreshCatalog } = useCatalogoState();
-  const { orders, setOrders, setOrdersError, refreshOrders } = useLiveData();
+  const { orders, setOrders, setOrdersError, refreshOrders, refreshTables } = useLiveData();
 
   const platoNameOf = useCallback(
     (platoId: string | null, tipo: string): string =>
@@ -107,6 +107,16 @@ function useWorkspaceActionsValue() {
       customer: string;
       waiter: string;
     }): string | null => {
+      if (input.tableApiId || input.tableId != null) {
+        const existing = accounts.find(
+          (a) =>
+            a.status === 'abierta' &&
+            a.branchId === writeBranchId &&
+            ((input.tableApiId && a.tableApiId === input.tableApiId) ||
+              (input.tableId != null && a.tableId === input.tableId)),
+        );
+        if (existing) return existing.id;
+      }
       const id = newId('CT');
       const account: TableAccount = {
         id,
@@ -132,7 +142,7 @@ function useWorkspaceActionsValue() {
       if (input.tableId) patchStatus(writeBranchId, input.tableId, 'ocupada');
       return id;
     },
-    [patchStatus, setAccounts, writeBranchId],
+    [accounts, patchStatus, setAccounts, writeBranchId],
   );
 
   const patchAccount = useCallback(
@@ -232,10 +242,10 @@ function useWorkspaceActionsValue() {
             : a,
         ),
       );
-      await refreshOrders();
+      await Promise.all([refreshOrders(), refreshTables()]);
       return orderFromApi(created, { nameOf: platoNameOf });
     },
-    [accounts, platoNameOf, refreshOrders, setAccounts],
+    [accounts, platoNameOf, refreshOrders, refreshTables, setAccounts],
   );
 
   const sendToKitchen = useCallback(
@@ -260,7 +270,7 @@ function useWorkspaceActionsValue() {
         if (!apiStatus) return false;
         try {
           await ordersApi.updateOrderStatus(order.apiId, apiStatus);
-          await refreshOrders();
+          await Promise.all([refreshOrders(), refreshTables()]);
           return true;
         } catch (error) {
           setOrdersError(
@@ -272,7 +282,7 @@ function useWorkspaceActionsValue() {
       setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: next } : o)));
       return true;
     },
-    [currentUser, refreshOrders, setOrders, setOrdersError],
+    [currentUser, refreshOrders, refreshTables, setOrders, setOrdersError],
   );
 
   const transitionOrderToTerminal = useCallback(
@@ -281,12 +291,16 @@ function useWorkspaceActionsValue() {
         const order = await ordersApi.getOrder(orderId);
         let currentStatus = order.estado;
         if (TERMINAL_API_STATES.includes(currentStatus)) return;
-        if (target === 'ANULADA') {
+        // `PATCH /orders/:id/status` rechaza `PAGADA` (solo caja via POST /cash/charges);
+        // `CERRADA` es el estado terminal válido por PATCH y dispara `releaseTable` en la API.
+        const resolvedTarget: 'CERRADA' | 'ANULADA' = target === 'ANULADA' ? 'ANULADA' : 'CERRADA';
+        if (resolvedTarget === 'ANULADA') {
           if (currentStatus === 'POR_CONFIRMAR') {
             await ordersApi.updateOrderStatus(orderId, 'ANULADA');
             return;
           }
-          target = 'CERRADA';
+          setOrdersError('La comanda ya ingresó a cocina y no puede anularse.');
+          return;
         }
         if (currentStatus === 'POR_CONFIRMAR') {
           await ordersApi.updateOrderStatus(orderId, 'EN_COCINA');
@@ -301,13 +315,13 @@ function useWorkspaceActionsValue() {
           currentStatus = 'ENTREGADO';
         }
         if (currentStatus === 'ENTREGADO') {
-          await ordersApi.updateOrderStatus(orderId, target);
+          await ordersApi.updateOrderStatus(orderId, resolvedTarget);
         }
       } catch (err) {
         console.error(`Error al pasar orden ${orderId} a ${target}:`, err);
       }
     },
-    [],
+    [setOrdersError],
   );
 
   const closeAccountOrders = useCallback(
@@ -338,9 +352,9 @@ function useWorkspaceActionsValue() {
       for (const orderId of orderIdsToClose) {
         await transitionOrderToTerminal(orderId, target);
       }
-      await refreshOrders();
+      await Promise.all([refreshOrders(), refreshTables()]);
     },
-    [currentUser?.empresaId, orders, refreshOrders, transitionOrderToTerminal],
+    [currentUser?.empresaId, orders, refreshOrders, refreshTables, transitionOrderToTerminal],
   );
 
   const annulAccount = useCallback(
@@ -369,7 +383,7 @@ function useWorkspaceActionsValue() {
         sunatEnviados.current.add(receipt.id);
         enviarSunat(receipt);
       }
-      return closeAccountOrders(account, 'PAGADA');
+      return closeAccountOrders(account, 'CERRADA');
     },
     onPostCommitFailed: (_receipt, _account, error) => {
       setOrdersError(

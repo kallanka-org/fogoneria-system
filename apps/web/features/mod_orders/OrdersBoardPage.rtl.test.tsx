@@ -233,7 +233,7 @@ describe('OrdersBoardPage demo', () => {
     tablero.board = board;
     render(<OrdersBoardPage />);
     expect(screen.getAllByText('Salón').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('$74.70').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('S/ 74.70').length).toBeGreaterThan(0);
     expect(screen.getAllByText('MIR').length).toBeGreaterThan(0);
     expect(screen.queryByText('Confirmar recepción')).toBeNull();
   });

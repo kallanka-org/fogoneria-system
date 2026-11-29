@@ -11,9 +11,6 @@ import { useNotifications } from "@/components/dashboard/providers/notifications
 import { useSession } from "@/components/dashboard/providers/session";
 import { useWorkspaceActions } from "@/components/dashboard/providers/workspace-actions";
 import { useBranchScope } from "@/components/dashboard/hooks/use-branch-scope";
-import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
-import { MiniBars } from "@/components/dashboard/summaries/charts";
-import { ordenesSummary } from "@/components/dashboard/summaries/summary-selectors";
 import { canConfirmRecepcion, canMarkListo, type OrdersMode } from "@/lib/permissions";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useNow } from "@/lib/use-now";
@@ -83,11 +80,6 @@ export function OrdersBoardPage({ mode = "ordenes" }: { mode?: OrdersMode } = {}
     void refreshOrders();
   });
   const live = liveState(liveStatus);
-
-  const summary = useMemo(
-    () => (mode === "ordenes" ? ordenesSummary(orders) : null),
-    [orders, mode],
-  );
 
   /** Columnas del tablero real; sin sesión, agrupación del estado local. */
   const columns = useMemo(() => {
@@ -165,12 +157,11 @@ export function OrdersBoardPage({ mode = "ordenes" }: { mode?: OrdersMode } = {}
             {mode === "cocina" ? "Cocina" : "Órdenes"}
           </h2>
           {mode === "cocina" ? (
-            <p className="text-sm text-ink-400 mt-1">
-              {counts.pendiente} por confirmar · {counts.cocina} en cocina
-              {board && counts.fueraDeSla > 0 ? (
-                <span className="text-persimmon-600"> · {counts.fueraDeSla} fuera de SLA</span>
-              ) : null}
-            </p>
+            board && counts.fueraDeSla > 0 ? (
+              <p className="text-sm text-persimmon-600 mt-1">
+                {counts.fueraDeSla} fuera de SLA
+              </p>
+            ) : null
           ) : (
             <p className="text-sm text-ink-400 mt-1">
               Comandas de <strong className="text-ink-900">{activeBranch.name}</strong>
@@ -182,7 +173,7 @@ export function OrdersBoardPage({ mode = "ordenes" }: { mode?: OrdersMode } = {}
           <Badge tone={live.tone} dot>
             {live.label}
           </Badge>
-          {lastEvent && (
+          {mode !== "cocina" && lastEvent && (
             <p className="text-xs text-ink-400">
               {lastEvent.title} · {lastEvent.detail}
             </p>
@@ -211,17 +202,6 @@ export function OrdersBoardPage({ mode = "ordenes" }: { mode?: OrdersMode } = {}
           Se muestran las {board.columns.reduce((total, columna) => total + columna.orders.length, 0)} comandas
           más antiguas de la ventana.
         </p>
-      )}
-
-      {mode === "ordenes" && summary && (
-        <ModuleSummary
-          kpis={summary.kpis}
-          chartTitle="Comandas por estado"
-          chartSubtitle="Resumen en vivo de la operación"
-          ariaLabel="Resumen de órdenes"
-        >
-          <MiniBars data={summary.bars} label="Comandas por estado: por confirmar, cocina, listo y entregado" />
-        </ModuleSummary>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">

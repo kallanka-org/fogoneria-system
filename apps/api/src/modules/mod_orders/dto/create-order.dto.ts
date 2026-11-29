@@ -47,6 +47,17 @@ export class OrderItemDto {
   @IsString()
   @MaxLength(500)
   notas?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'UUIDs de opciones de modificadores (término de cocción, guarnición, extras).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('4', { each: true })
+  opcionIds?: string[];
 }
 
 export class CreateOrderDto {

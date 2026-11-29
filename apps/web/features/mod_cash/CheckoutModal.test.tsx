@@ -129,7 +129,7 @@ describe('CheckoutModal', () => {
   it('pinta el cobro con el total de la cuenta', () => {
     const markup = renderToStaticMarkup(<CheckoutModal account={cuenta} onClose={() => {}} />);
     expect(markup).toContain('Cobrar cuenta · Mesa 4');
-    expect(markup).toContain('Cobrar $49.80');
+    expect(markup).toContain('Cobrar S/ 49.80');
     expect(markup).toContain('Total a pagar');
   });
 

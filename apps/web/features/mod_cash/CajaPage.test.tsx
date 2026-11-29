@@ -138,7 +138,7 @@ describe('CajaPage', () => {
     const markup = renderToStaticMarkup(<CajaPage />);
     expect(markup).toContain('Historial de turnos');
     expect(markup).toContain('Cajera');
-    expect(markup).toContain('+$1.00');
+    expect(markup).toContain('+S/ 1.00');
   });
 
   it('con turno abierto muestra el fondo, el esperado y las cuentas por cobrar', () => {

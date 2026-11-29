@@ -71,7 +71,11 @@ export class CashService extends TenantScopedService {
     });
 
     if (!turno) return null;
-    return { turno, arqueo: await this.arqueoDe(turno.id, Number(turno.fondo_apertura)) };
+    const [arqueo, propinasPorMesero] = await Promise.all([
+      this.arqueoDe(turno.id, Number(turno.fondo_apertura)),
+      this.propinasDelTurno(turno.id),
+    ]);
+    return { turno, arqueo, propinasPorMesero };
   }
 
   async listShifts(query: ListShiftsQueryDto) {
@@ -275,6 +279,8 @@ export class CashService extends TenantScopedService {
         total: true,
         propina: true,
         sucursal_id: true,
+        mesero_id: true,
+        usuarios: { select: { id: true, nombre: true } },
       },
     });
     if (!orden) throw new NotFoundException('Orden no encontrada');
@@ -317,6 +323,7 @@ export class CashService extends TenantScopedService {
     });
 
     if (propina > 0) {
+      const meseroNombre = orden.usuarios?.nombre?.trim();
       await this.prisma.scoped.ordenes.updateMany({
         where: { id: orden.id },
         data: { propina: { increment: propina } },
@@ -326,7 +333,9 @@ export class CashService extends TenantScopedService {
           empresa_id: empresaId,
           turno_id: turno.id,
           tipo: 'INGRESO',
-          concepto: `Propina ${orden.numero_orden}`,
+          concepto: meseroNombre
+            ? `Propina ${orden.numero_orden} · ${meseroNombre}`
+            : `Propina ${orden.numero_orden}`,
           monto: propina,
           metodo: dto.metodo,
           orden_id: orden.id,
@@ -469,14 +478,52 @@ export class CashService extends TenantScopedService {
     };
   }
 
+  private async propinasDelTurno(turnoId: string) {
+    const movimientos = await this.prisma.scoped.movimientos_caja.findMany({
+      where: {
+        turno_id: turnoId,
+        tipo: 'INGRESO',
+        concepto: { startsWith: 'Propina' },
+      },
+      select: {
+        monto: true,
+        orden_id: true,
+        ordenes: {
+          select: {
+            mesero_id: true,
+            usuarios: { select: { id: true, nombre: true } },
+          },
+        },
+      },
+    });
+
+    const porMesero = new Map<
+      string,
+      { meseroId: string | null; nombre: string; monto: number; ordenes: number }
+    >();
+    for (const mov of movimientos) {
+      const meseroId = mov.ordenes?.mesero_id ?? null;
+      const nombre = mov.ordenes?.usuarios?.nombre?.trim() || 'Sin mesero asignado';
+      const key = meseroId ?? nombre;
+      const actual = porMesero.get(key) ?? { meseroId, nombre, monto: 0, ordenes: 0 };
+      actual.monto = round2(actual.monto + Number(mov.monto));
+      actual.ordenes += 1;
+      porMesero.set(key, actual);
+    }
+
+    return [...porMesero.values()].sort((a, b) => b.monto - a.monto);
+  }
+
   private async netoDe(ordenId: string): Promise<number> {
     const movimientos = await this.prisma.scoped.movimientos_caja.findMany({
       where: { orden_id: ordenId },
-      select: { tipo: true, monto: true },
+      select: { tipo: true, monto: true, concepto: true },
     });
 
     let neto = 0;
     for (const movimiento of movimientos) {
+      // Las propinas pertenecen al trabajador, nunca descuentan el saldo de la orden.
+      if (movimiento.concepto?.startsWith('Propina')) continue;
       const monto = Number(movimiento.monto);
       neto += movimiento.tipo === 'INGRESO' ? monto : -monto;
     }

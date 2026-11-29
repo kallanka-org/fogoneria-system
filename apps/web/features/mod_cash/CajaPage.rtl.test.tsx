@@ -11,6 +11,7 @@ const estado = vi.hoisted(() => ({
   closeCashShift: vi.fn(),
   accounts: [] as unknown[],
   refreshOrders: vi.fn().mockResolvedValue(undefined),
+  refreshTables: vi.fn().mockResolvedValue(undefined),
   notify: vi.fn(),
   isGeneral: false,
   branchOf: vi.fn(() => null),
@@ -110,6 +111,7 @@ const api = vi.hoisted(() => ({
   listarMovimientos: vi.fn(),
   crearMovimiento: vi.fn(),
   cobrar: vi.fn(),
+  emitirComprobante: vi.fn(),
 }));
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
@@ -344,15 +346,26 @@ describe('CajaPage con sesión', () => {
       }),
     );
 
+    api.emitirComprobante.mockResolvedValue({
+      serieNumero: 'B001-10',
+      tipo: 'BOLETA',
+      total: 44.82,
+    });
     fireEvent.click(screen.getByText('Cobrar'));
     expect(screen.getByText('Cobrar ORD-1')).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText('44.82'), { target: { value: '5' } });
-    fireEvent.click(screen.getAllByText('Cobrar').at(-1)!);
+    fireEvent.click(screen.getByText('Cobrar y emitir boleta'));
     await waitFor(() =>
       expect(api.cobrar).toHaveBeenCalledWith({ ordenId: 'o-1', metodo: 'EFECTIVO', monto: 5 }),
     );
+    await waitFor(() =>
+      expect(api.emitirComprobante).toHaveBeenCalledWith({ ordenId: 'o-1', tipo: 'BOLETA' }),
+    );
     expect(estado.refreshOrders).toHaveBeenCalled();
-    expect(estado.notify).toHaveBeenCalledWith('Comanda cobrada', expect.stringContaining('ORD-1'));
+    expect(estado.notify).toHaveBeenCalledWith(
+      'Comanda cobrada y facturada',
+      expect.stringContaining('B001-10'),
+    );
   });
 
   it('muestra el cobro parcial y sus errores', async () => {
@@ -371,7 +384,7 @@ describe('CajaPage con sesión', () => {
     render(<CajaPage />);
     await waitFor(() => expect(screen.getByText('Mesa 1')).toBeTruthy());
     fireEvent.click(screen.getByText('Cobrar'));
-    fireEvent.click(screen.getAllByText('Cobrar').at(-1)!);
+    fireEvent.click(screen.getByText('Cobrar y emitir boleta'));
     await waitFor(() =>
       expect(estado.notify).toHaveBeenCalledWith('Pago parcial registrado', expect.stringContaining('24.82')),
     );
@@ -382,7 +395,7 @@ describe('CajaPage con sesión', () => {
     render(<CajaPage />);
     await waitFor(() => expect(screen.getByText('Mesa 1')).toBeTruthy());
     fireEvent.click(screen.getByText('Cobrar'));
-    fireEvent.click(screen.getAllByText('Cobrar').at(-1)!);
+    fireEvent.click(screen.getByText('Cobrar y emitir boleta'));
     await waitFor(() =>
       expect(estado.notify).toHaveBeenCalledWith('No se pudo cobrar', 'Sin turno'),
     );

@@ -19,20 +19,28 @@ import { useAccountsScope } from "@/components/dashboard/hooks/use-accounts-scop
 import { useBranchScope } from "@/components/dashboard/hooks/use-branch-scope";
 import { useCashScope } from "@/components/dashboard/hooks/use-cash-scope";
 import { CheckoutModal } from "./CheckoutModal";
-import { elapsedLabel, fmtDateTime, fmtMoney, type TableAccount } from "@/lib/domain";
+import {
+  elapsedLabel,
+  fmtDateTime,
+  fmtMoney,
+  isValidDni,
+  isValidRuc,
+  type TableAccount,
+} from "@/lib/domain";
 import { canOperateCash } from "@/lib/permissions";
 import { listOrders, type ApiOrder } from "@/lib/orders-api";
+import { useOrdersRealtime } from "@/lib/orders-realtime";
 import {
   cajaApi,
   metodoFromUi,
   metodoToUi,
   tipoToUi,
+  type TurnoCajaConPropinas,
 } from "./api";
 import type {
   MetodoPago,
   MovimientoCaja,
   TurnoCaja,
-  TurnoCajaActual,
 } from "@fogoneria/contracts/mod_cash";
 
 /** Fila de movimiento tal como la pinta la tabla. */
@@ -89,7 +97,7 @@ export function CajaPage() {
   const { cashMovements, setCashMovements, openCashShift, cashShifts } = useCashScope();
   const { startCashShift, closeCashShift } = useWorkspaceActions();
   const accounts = useAccountsScope();
-  const { refreshOrders } = useLiveData();
+  const { refreshOrders, refreshTables } = useLiveData();
   const { notify } = useNotifications();
   const { isGeneral, branchOf } = useBranchScope();
   const { currentUser } = useSession();
@@ -111,7 +119,7 @@ export function CajaPage() {
   });
 
   // --- estado de la API (solo con sesión) ---
-  const [shiftState, setShiftState] = useState<TurnoCajaActual>(null);
+  const [shiftState, setShiftState] = useState<TurnoCajaConPropinas>(null);
   const [movements, setMovements] = useState<MovimientoCaja[]>([]);
   const [payables, setPayables] = useState<ApiOrder[]>([]);
   const [history, setHistory] = useState<TurnoCaja[]>([]);
@@ -123,6 +131,8 @@ export function CajaPage() {
     metodo: "EFECTIVO" as MetodoPago,
     monto: "",
     propina: "",
+    tipoComprobante: "BOLETA" as "BOLETA" | "FACTURA" | "NINGUNO",
+    clienteDoc: "",
   });
 
   const refreshCash = useCallback(
@@ -172,6 +182,10 @@ export function CajaPage() {
       clearTimeout(timer);
     };
   }, [hasSession, refreshCash]);
+
+  useOrdersRealtime(hasSession, () => {
+    void refreshCash();
+  });
 
   // --- view models (API o demo) ---
   const turno: TurnoVM | null = hasSession
@@ -280,7 +294,26 @@ export function CajaPage() {
           diferencia: shift.difference ?? 0,
         }));
 
-  const summary = useMemo(() => cajaSummary(cashMovements), [cashMovements]);
+  const summary = useMemo(() => {
+    if (hasSession) {
+      return cajaSummary(
+        movements.map((m, idx) => ({
+          id: idx + 1,
+          branchId: currentUser?.branchId ?? "api",
+          at: m.createdAt,
+          datetime: fmtDateTime(m.createdAt),
+          concept: m.concepto,
+          kind: tipoToUi(m.tipo),
+          method: metodoToUi(m.metodo),
+          amount: m.monto,
+          user: m.actor ?? "Sistema",
+        })),
+      );
+    }
+    return cajaSummary(cashMovements);
+  }, [hasSession, movements, currentUser?.branchId, cashMovements]);
+  const propinasPorMesero = hasSession ? (shiftState?.propinasPorMesero ?? []) : [];
+  const totalPropinasTurno = propinasPorMesero.reduce((s, p) => s + p.monto, 0);
   const expected = turno?.esperado ?? 0;
   const countedNum = Number(counted) || 0;
   const difference = Math.round((countedNum - expected) * 100) / 100;
@@ -388,8 +421,14 @@ export function CajaPage() {
     }
   };
 
+  const chargeDocOk =
+    chargeForm.tipoComprobante === "NINGUNO" ||
+    (chargeForm.tipoComprobante === "BOLETA"
+      ? chargeForm.clienteDoc === "" || isValidDni(chargeForm.clienteDoc)
+      : isValidRuc(chargeForm.clienteDoc));
+
   const cobrar = async () => {
-    if (!chargeTarget) return;
+    if (!chargeTarget || !chargeDocOk) return;
     setBusy(true);
     try {
       const result = await cajaApi.cobrar({
@@ -398,15 +437,43 @@ export function CajaPage() {
         ...(chargeForm.monto ? { monto: Number(chargeForm.monto) } : {}),
         ...(chargeForm.propina ? { propina: Number(chargeForm.propina) } : {}),
       });
-      await Promise.all([refreshCash(), refreshOrders()]);
+      let comprobanteMsg = "";
+      if (result.pagada && chargeForm.tipoComprobante !== "NINGUNO") {
+        try {
+          const comp = await cajaApi.emitirComprobante({
+            ordenId: chargeTarget.id,
+            tipo: chargeForm.tipoComprobante,
+            ...(chargeForm.clienteDoc.trim() ? { clienteRef: chargeForm.clienteDoc.trim() } : {}),
+          });
+          comprobanteMsg = ` · ${comp.serieNumero}`;
+        } catch (receiptError) {
+          notify(
+            "Cobro registrado, comprobante pendiente",
+            receiptError instanceof Error
+              ? receiptError.message
+              : "Puedes emitir el comprobante desde el módulo Comprobantes.",
+          );
+        }
+      }
+      await Promise.all([refreshCash(), refreshOrders(), refreshTables()]);
       notify(
-        result.pagada ? "Comanda cobrada" : "Pago parcial registrado",
         result.pagada
-          ? `${result.numeroOrden} · ${fmtMoney(result.cobrado)}${result.propina ? ` + propina ${fmtMoney(result.propina)}` : ""}`
+          ? comprobanteMsg
+            ? "Comanda cobrada y facturada"
+            : "Comanda cobrada"
+          : "Pago parcial registrado",
+        result.pagada
+          ? `${result.numeroOrden}${comprobanteMsg} · ${fmtMoney(result.cobrado)}${result.propina ? ` + propina ${fmtMoney(result.propina)}` : ""}`
           : `${result.numeroOrden} · falta ${fmtMoney(result.pendiente)}`,
       );
       setChargeTarget(null);
-      setChargeForm({ metodo: "EFECTIVO", monto: "", propina: "" });
+      setChargeForm({
+        metodo: "EFECTIVO",
+        monto: "",
+        propina: "",
+        tipoComprobante: "BOLETA",
+        clienteDoc: "",
+      });
     } catch (cause) {
       notify(
         "No se pudo cobrar",
@@ -483,6 +550,40 @@ export function CajaPage() {
           </div>
         )}
       </Card>
+
+      {propinasPorMesero.length > 0 && (
+        <Card className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 className="text-sm font-medium text-ink-900">
+                Propinas a entregar al equipo (turno actual)
+              </h3>
+              <p className="text-xs text-ink-400">
+                Dinero de propinas registrado en caja que corresponde a cada trabajador.
+              </p>
+            </div>
+            <Badge tone="warning" dot>
+              Total: {fmtMoney(totalPropinasTurno)}
+            </Badge>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {propinasPorMesero.map((item) => (
+              <div
+                key={item.meseroId ?? item.nombre}
+                className="flex items-center justify-between rounded-xl border border-ink-900/10 px-3.5 py-2.5"
+              >
+                <div>
+                  <p className="text-sm font-medium text-ink-900">{item.nombre}</p>
+                  <p className="text-xs text-ink-400">{item.ordenes} comanda(s) con propina</p>
+                </div>
+                <span className="text-sm font-semibold text-ink-900 tnum">
+                  {fmtMoney(item.monto)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Por cobrar */}
       <Toolbar
@@ -806,8 +907,12 @@ export function CajaPage() {
               <Button variant="ghost" onClick={() => setChargeTarget(null)}>
                 Cancelar
               </Button>
-              <Button disabled={busy} onClick={() => void cobrar()}>
-                Cobrar
+              <Button disabled={busy || !chargeDocOk} onClick={() => void cobrar()}>
+                {chargeForm.tipoComprobante === "NINGUNO"
+                  ? "Cobrar"
+                  : chargeForm.tipoComprobante === "FACTURA"
+                    ? "Cobrar y emitir factura"
+                    : "Cobrar y emitir boleta"}
               </Button>
             </>
           }
@@ -846,7 +951,14 @@ export function CajaPage() {
                 className="tnum"
               />
             </Field>
-            <Field label="Propina (opcional)">
+            <Field
+              label={
+                chargeTarget.usuarios?.nombre
+                  ? `Propina para ${chargeTarget.usuarios.nombre} (opcional)`
+                  : "Propina para el mesero (opcional)"
+              }
+              hint="Queda registrada en Caja a nombre del trabajador."
+            >
               <TextInput
                 type="number"
                 min="0"
@@ -857,6 +969,61 @@ export function CajaPage() {
                 className="tnum"
               />
             </Field>
+            <div className="border-t border-ink-900/10 pt-3 grid grid-cols-1 gap-3">
+              <Field
+                label="Comprobante de pago"
+                hint="Si completas el pago, se emite automáticamente sin ir a Comprobantes."
+              >
+                <Select
+                  value={chargeForm.tipoComprobante}
+                  onChange={(e) =>
+                    setChargeForm({
+                      ...chargeForm,
+                      tipoComprobante: e.target.value as "BOLETA" | "FACTURA" | "NINGUNO",
+                      clienteDoc: "",
+                    })
+                  }
+                >
+                  <option value="BOLETA">Boleta de venta</option>
+                  <option value="FACTURA">Factura (requiere RUC)</option>
+                  <option value="NINGUNO">Solo cobrar (emitir después)</option>
+                </Select>
+              </Field>
+              {chargeForm.tipoComprobante !== "NINGUNO" && (
+                <Field
+                  label={
+                    chargeForm.tipoComprobante === "FACTURA"
+                      ? "RUC del cliente"
+                      : "DNI del cliente (opcional)"
+                  }
+                  hint={
+                    chargeForm.clienteDoc && !chargeDocOk
+                      ? chargeForm.tipoComprobante === "FACTURA"
+                        ? "RUC inválido: debe tener 11 dígitos con dígito verificador SUNAT."
+                        : "DNI inválido: debe tener 8 dígitos."
+                      : chargeForm.tipoComprobante === "FACTURA"
+                        ? "Obligatorio para emitir factura."
+                        : "Déjalo vacío para Consumidor final."
+                  }
+                >
+                  <TextInput
+                    type="text"
+                    inputMode="numeric"
+                    value={chargeForm.clienteDoc}
+                    onChange={(e) =>
+                      setChargeForm({
+                        ...chargeForm,
+                        clienteDoc: e.target.value.replace(/\D/g, ""),
+                      })
+                    }
+                    placeholder={
+                      chargeForm.tipoComprobante === "FACTURA" ? "20123456789" : "45678901"
+                    }
+                    className="tnum"
+                  />
+                </Field>
+              )}
+            </div>
           </div>
         </Modal>
       )}

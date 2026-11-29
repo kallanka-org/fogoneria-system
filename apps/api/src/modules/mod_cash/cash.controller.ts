@@ -70,6 +70,7 @@ export class CashController {
   }
 
   @Post('charges')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL', 'CAJERO', 'MESERO')
   @HttpCode(201)
   @ApiOperation({
     summary: 'Cobra una comanda (admite parciales y propina)',

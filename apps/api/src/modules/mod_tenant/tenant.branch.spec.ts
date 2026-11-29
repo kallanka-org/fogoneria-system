@@ -6,15 +6,19 @@ import { TenantController } from './tenant.controller.js';
 import { TenantService } from './tenant.service.js';
 import { CreateBranchDto } from './dto/branch.dto.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import type { AuthenticatedUser } from '../mod_auth/interfaces/auth.interface.js';
+import type { TenantContextService } from '../../common/context/tenant-context.service.js';
+import type { AuthenticatedUser } from '../../common/types/authenticated-user.js';
 
-const adminUser = {
-  userId: 'u1',
+const adminUser: AuthenticatedUser = {
+  sub: 'u1',
   empresaId: 'e1',
   sucursalId: null,
   rol: 'ADMIN_GLOBAL',
   email: 'a@b.pe',
-} as AuthenticatedUser;
+  nombre: 'Admin',
+};
+
+const emptyTenantCtx = { get: () => undefined } as unknown as TenantContextService;
 
 describe('TenantService.createBranch & CreateBranchDto', () => {
   it('valida CreateBranchDto correctamente', async () => {
@@ -42,7 +46,7 @@ describe('TenantService.createBranch & CreateBranchDto', () => {
         },
       },
     };
-    const service = new TenantService(prisma as unknown as PrismaService);
+    const service = new TenantService(prisma as unknown as PrismaService, emptyTenantCtx);
     const created = await service.createBranch(adminUser, { nombre: ' Barranco ' });
     expect(created).toEqual({ id: 's2', nombre: 'Barranco' });
     expect(prisma.scoped.sucursales.create).toHaveBeenCalledOnce();
@@ -55,7 +59,7 @@ describe('TenantService.createBranch & CreateBranchDto', () => {
         sucursales: { count: vi.fn().mockResolvedValue(2) },
       },
     };
-    const service = new TenantService(prisma as unknown as PrismaService);
+    const service = new TenantService(prisma as unknown as PrismaService, emptyTenantCtx);
 
     await expect(
       service.createBranch({ ...adminUser, empresaId: null }, { nombre: 'Surco' }),

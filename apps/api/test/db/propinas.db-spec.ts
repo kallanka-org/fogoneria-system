@@ -70,6 +70,25 @@ describeDb('RRHH: turnos, asistencia y propinas (AYCDS-33)', () => {
     );
   }
 
+  async function asegurarTurno(): Promise<string> {
+    const [existente] = await db.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT id FROM fogoneria.turnos_caja
+       WHERE empresa_id = $1 AND sucursal_id = $2 AND estado = 'ABIERTO'
+       LIMIT 1`,
+      tenant.empresaId,
+      tenant.sucursalId,
+    );
+    if (existente) return existente.id;
+    const [turno] = await db.$queryRawUnsafe<{ id: string }[]>(
+      `INSERT INTO fogoneria.turnos_caja (empresa_id, sucursal_id, cajero_id, fondo_apertura, estado)
+       VALUES ($1, $2, $3, 0, 'ABIERTO') RETURNING id`,
+      tenant.empresaId,
+      tenant.sucursalId,
+      tenant.usuarioId,
+    );
+    return turno.id;
+  }
+
   async function ordenConPropina(propina: number): Promise<string> {
     const orden = await createOrden(db, tenant, 'ENTREGADO', `ORD-PROP-${Math.random().toString(36).slice(2, 7)}`);
     await db.$executeRawUnsafe(
@@ -77,6 +96,18 @@ describeDb('RRHH: turnos, asistencia y propinas (AYCDS-33)', () => {
       orden,
       propina,
       new Date('2026-11-06T18:00:00.000Z'),
+    );
+    const turnoId = await asegurarTurno();
+    await db.$executeRawUnsafe(
+      `INSERT INTO fogoneria.movimientos_caja
+         (empresa_id, turno_id, tipo, concepto, monto, metodo, orden_id, created_at)
+       VALUES ($1, $2, 'INGRESO', $3, $4, 'EFECTIVO', $5, $6)`,
+      tenant.empresaId,
+      turnoId,
+      `Propina ${orden}`,
+      propina,
+      orden,
+      new Date('2026-11-06T18:05:00.000Z'),
     );
     return orden;
   }

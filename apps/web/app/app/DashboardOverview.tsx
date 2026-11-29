@@ -50,10 +50,10 @@ export function DashboardOverview() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h2 className="text-section font-medium text-ink-900">
-            Operación de {activeBranch.name}
+            Hoy en tu restaurante
           </h2>
           <p className="text-sm text-ink-400 mt-1">
-            Resumen operativo en tiempo real y desempeño de los últimos 7 días.
+            {activeBranch.name} · Resumen operativo en tiempo real y desempeño de los últimos 7 días.
           </p>
         </div>
         <Button href="/app/ordenes" className="w-max">

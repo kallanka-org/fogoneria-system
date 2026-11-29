@@ -45,5 +45,6 @@ describe('etiquetas de RRHH', () => {
     expect(etiquetaBloque('MANANA')).toBe('Mañana');
     expect(etiquetaBloque('TARDE')).toBe('Tarde');
     expect(etiquetaBloque('NOCHE')).toBe('Noche');
+    expect(etiquetaBloque('DESCANSO')).toBe('Descanso');
   });
 });

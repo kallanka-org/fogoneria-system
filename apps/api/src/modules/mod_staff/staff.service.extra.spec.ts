@@ -19,7 +19,11 @@ const POZO = '22222222-2222-4222-8222-222222222222';
 function buildPrisma() {
   return {
     scoped: {
-      empleados: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      empleados: {
+        findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
       turnos_plan: {
         findMany: vi.fn().mockResolvedValue([]),
         findFirst: vi.fn(),

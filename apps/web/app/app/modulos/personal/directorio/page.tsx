@@ -1,5 +1,5 @@
 import { ModuleGuard } from "@/components/dashboard/ModuleGate";
-import { StaffModule } from "@/features/mod_staff";
+import { DirectoryPage } from "@/features/mod_staff";
 
 export default function PersonalDirectorioPage() {
   return (
@@ -7,9 +7,9 @@ export default function PersonalDirectorioPage() {
       <div>
         <div className="mb-6">
           <h2 className="text-section font-medium text-ink-900">Directorio</h2>
-          <p className="text-sm text-ink-400 mt-1">Equipo, roles y turno actual.</p>
+          <p className="text-sm text-ink-400 mt-1">Equipo, roles operativos y estado de turno.</p>
         </div>
-        <StaffModule tab="equipo" />
+        <DirectoryPage />
       </div>
     </ModuleGuard>
   );

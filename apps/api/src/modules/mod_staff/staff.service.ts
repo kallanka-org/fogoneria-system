@@ -11,10 +11,14 @@ import { cuentaParaPropinas, diaLima, repartirPropinas } from './staff.rules.js'
 import { TenantScopedService } from '../../common/tenant/branch-scope.js';
 import type {
   CalculateTipsDto,
+  CreateEmployeeDto,
+  CreateRoleDto,
   CreateShiftDto,
   ListDayQueryDto,
   ListEmployeesQueryDto,
   MarkAttendanceDto,
+  UpdateEmployeeDto,
+  UpdateRoleDto,
 } from './dto/staff.dto.js';
 
 function isUniqueViolation(error: unknown): boolean {
@@ -70,6 +74,188 @@ export class StaffService extends TenantScopedService {
     });
   }
 
+  async createEmployee(dto: CreateEmployeeDto) {
+    const { empresaId, userId } = this.tenant();
+    const sucursalId = await this.resolveSucursal(dto.sucursalId);
+    const rol = await this.prisma.scoped.roles_empresa.findFirst({
+      where: { id: dto.rolId, deleted_at: null },
+      select: { id: true, nombre: true },
+    });
+    if (!rol) throw new NotFoundException('Rol no encontrado');
+
+    const empleado = await this.prisma.scoped.empleados.create({
+      data: {
+        empresa_id: empresaId,
+        sucursal_id: sucursalId,
+        nombre: dto.nombre.trim(),
+        rol_id: rol.id,
+        activo: true,
+        fecha_ingreso: this.dia(),
+      },
+      include: { roles_empresa: { select: { id: true, nombre: true } } },
+    });
+
+    await this.audit.record({
+      empresaId,
+      sucursalId,
+      usuarioId: userId,
+      accion: 'empleado.creado',
+      entidad: 'empleados',
+      entidadId: empleado.id,
+      detalle: { nombre: empleado.nombre, rol: rol.nombre },
+    });
+
+    return empleado;
+  }
+
+  async updateEmployee(id: string, dto: UpdateEmployeeDto) {
+    const { empresaId, userId } = this.tenant();
+    const scopedSucursal = this.resolveSucursalFiltro();
+    const existente = await this.prisma.scoped.empleados.findFirst({
+      where: {
+        id,
+        deleted_at: null,
+        ...(scopedSucursal ? { sucursal_id: scopedSucursal } : {}),
+      },
+      select: { id: true, sucursal_id: true, nombre: true },
+    });
+    if (!existente) throw new NotFoundException('Empleado no encontrado');
+
+    if (dto.rolId) {
+      const rol = await this.prisma.scoped.roles_empresa.findFirst({
+        where: { id: dto.rolId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!rol) throw new NotFoundException('Rol no encontrado');
+    }
+
+    const actualizado = await this.prisma.scoped.empleados.update({
+      where: { id: existente.id },
+      data: {
+        ...(dto.nombre !== undefined ? { nombre: dto.nombre.trim() } : {}),
+        ...(dto.rolId !== undefined ? { rol_id: dto.rolId } : {}),
+        ...(dto.activo !== undefined ? { activo: dto.activo } : {}),
+        updated_at: new Date(),
+      },
+      include: { roles_empresa: { select: { id: true, nombre: true } } },
+    });
+
+    await this.audit.record({
+      empresaId,
+      sucursalId: existente.sucursal_id,
+      usuarioId: userId,
+      accion: 'empleado.actualizado',
+      entidad: 'empleados',
+      entidadId: id,
+      detalle: {
+        nombre: actualizado.nombre,
+        activo: actualizado.activo,
+        rol: actualizado.roles_empresa?.nombre ?? null,
+      },
+    });
+
+    return actualizado;
+  }
+
+  /* -------------------------------- roles -------------------------------- */
+
+  async listRoles() {
+    return this.prisma.scoped.roles_empresa.findMany({
+      where: { deleted_at: null },
+      orderBy: { nombre: 'asc' },
+      include: {
+        _count: {
+          select: { empleados: { where: { deleted_at: null, activo: true } } },
+        },
+      },
+    });
+  }
+
+  async createRole(dto: CreateRoleDto) {
+    const { empresaId, userId } = this.tenant();
+    const sucursalId = this.resolveSucursalFiltro();
+    let rol;
+    try {
+      rol = await this.prisma.scoped.roles_empresa.create({
+        data: {
+          empresa_id: empresaId,
+          nombre: dto.nombre.trim(),
+          descripcion: dto.descripcion?.trim() || null,
+          activo: true,
+        },
+        include: {
+          _count: {
+            select: { empleados: { where: { deleted_at: null, activo: true } } },
+          },
+        },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Ya existe un rol con ese nombre');
+      }
+      throw error;
+    }
+
+    await this.audit.record({
+      empresaId,
+      sucursalId: sucursalId ?? undefined,
+      usuarioId: userId,
+      accion: 'rol.creado',
+      entidad: 'roles_empresa',
+      entidadId: rol.id,
+      detalle: { nombre: rol.nombre },
+    });
+
+    return rol;
+  }
+
+  async updateRole(id: string, dto: UpdateRoleDto) {
+    const { empresaId, userId } = this.tenant();
+    const sucursalId = this.resolveSucursalFiltro();
+    const existente = await this.prisma.scoped.roles_empresa.findFirst({
+      where: { id, deleted_at: null },
+      select: { id: true },
+    });
+    if (!existente) throw new NotFoundException('Rol no encontrado');
+
+    let actualizado;
+    try {
+      actualizado = await this.prisma.scoped.roles_empresa.update({
+        where: { id },
+        data: {
+          ...(dto.nombre !== undefined ? { nombre: dto.nombre.trim() } : {}),
+          ...(dto.descripcion !== undefined
+            ? { descripcion: dto.descripcion.trim() || null }
+            : {}),
+          ...(dto.activo !== undefined ? { activo: dto.activo } : {}),
+          updated_at: new Date(),
+        },
+        include: {
+          _count: {
+            select: { empleados: { where: { deleted_at: null, activo: true } } },
+          },
+        },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Ya existe un rol con ese nombre');
+      }
+      throw error;
+    }
+
+    await this.audit.record({
+      empresaId,
+      sucursalId: sucursalId ?? undefined,
+      usuarioId: userId,
+      accion: 'rol.actualizado',
+      entidad: 'roles_empresa',
+      entidadId: id,
+      detalle: { nombre: actualizado.nombre, activo: actualizado.activo },
+    });
+
+    return actualizado;
+  }
+
   /* -------------------------------- turnos ------------------------------- */
 
   async listShifts(query: ListDayQueryDto) {
@@ -83,7 +269,15 @@ export class StaffService extends TenantScopedService {
     return this.prisma.scoped.turnos_plan.findMany({
       where: { sucursal_id: sucursalId, fecha: this.dia(query.fecha) },
       orderBy: [{ bloque: 'asc' }, { empleados: { nombre: 'asc' } }],
-      include: { empleados: { select: { id: true, nombre: true } } },
+      include: {
+        empleados: {
+          select: {
+            id: true,
+            nombre: true,
+            roles_empresa: { select: { nombre: true } },
+          },
+        },
+      },
     });
   }
 
@@ -102,7 +296,15 @@ export class StaffService extends TenantScopedService {
           fecha: this.dia(dto.fecha),
           bloque: dto.bloque,
         },
-        include: { empleados: { select: { id: true, nombre: true } } },
+        include: {
+          empleados: {
+            select: {
+              id: true,
+              nombre: true,
+              roles_empresa: { select: { nombre: true } },
+            },
+          },
+        },
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -128,8 +330,12 @@ export class StaffService extends TenantScopedService {
 
   async removeShift(id: string) {
     const { empresaId, userId } = this.tenant();
+    const scopedSucursal = this.resolveSucursalFiltro();
     const turno = await this.prisma.scoped.turnos_plan.findFirst({
-      where: { id },
+      where: {
+        id,
+        ...(scopedSucursal ? { sucursal_id: scopedSucursal } : {}),
+      },
       select: { id: true, sucursal_id: true, empleado_id: true, fecha: true, bloque: true },
     });
     if (!turno) throw new NotFoundException('Turno no encontrado');
@@ -177,7 +383,15 @@ export class StaffService extends TenantScopedService {
     await this.requireEmpleado(dto.empleadoId, sucursalId);
 
     const fecha = this.dia(dto.fecha);
-    const data = {
+    const ahora = new Date();
+    const esPresente = dto.estado === 'PRESENTE' || dto.estado === 'TARDANZA';
+    const horaEntradaCreate = dto.horaEntrada
+      ? new Date(dto.horaEntrada)
+      : esPresente
+        ? ahora
+        : undefined;
+
+    const updateData = {
       estado: dto.estado,
       ...(dto.horaEntrada ? { hora_entrada: new Date(dto.horaEntrada) } : {}),
       ...(dto.horaSalida ? { hora_salida: new Date(dto.horaSalida) } : {}),
@@ -191,11 +405,23 @@ export class StaffService extends TenantScopedService {
         sucursal_id: sucursalId,
         empleado_id: dto.empleadoId,
         fecha,
-        ...data,
+        estado: dto.estado,
+        ...(horaEntradaCreate ? { hora_entrada: horaEntradaCreate } : {}),
+        ...(dto.horaSalida ? { hora_salida: new Date(dto.horaSalida) } : {}),
+        ...(dto.fuente ? { fuente: dto.fuente } : {}),
       },
-      update: data,
+      update: updateData,
       include: { empleados: { select: { id: true, nombre: true } } },
     });
+
+    // Sincroniza `en_turno` solo cuando se marca el día de hoy.
+    if (!dto.fecha || dto.fecha === diaLima()) {
+      const enTurno = esPresente && !asistencia.hora_salida;
+      await this.prisma.scoped.empleados.updateMany({
+        where: { id: dto.empleadoId, deleted_at: null },
+        data: { en_turno: enTurno, updated_at: ahora },
+      });
+    }
 
     await this.audit.record({
       empresaId,
@@ -219,16 +445,69 @@ export class StaffService extends TenantScopedService {
   async listPools(query: ListDayQueryDto) {
     const sucursalId = this.resolveSucursalFiltro(query.sucursalId);
     return this.prisma.scoped.pozos_propinas.findMany({
-      where: sucursalId ? { sucursal_id: sucursalId } : {},
+      where: {
+        ...(sucursalId ? { sucursal_id: sucursalId } : {}),
+        ...(query.fecha ? { fecha: this.dia(query.fecha) } : {}),
+      },
       orderBy: { fecha: 'desc' },
       take: 30,
       include: { _count: { select: { repartos_propinas: true } } },
     });
   }
 
+  /** Propinas cobradas del día desglosadas por mesero/trabajador (desde órdenes válidas). */
+  async tipsByWorker(query: ListDayQueryDto) {
+    const sucursalId = this.resolveSucursalFiltro(query.sucursalId);
+    const fechaTexto = query.fecha ?? diaLima();
+    const { start, end } = this.rangoDia(fechaTexto);
+
+    const ordenes = await this.prisma.scoped.ordenes.findMany({
+      where: {
+        ...(sucursalId ? { sucursal_id: sucursalId } : {}),
+        estado: { not: 'ANULADA' },
+        propina: { gt: 0 },
+        created_at: { gte: start, lt: end },
+      },
+      select: {
+        mesero_id: true,
+        propina: true,
+        usuarios: { select: { nombre: true } },
+      },
+    });
+
+    const map = new Map<
+      string,
+      { meseroId: string | null; nombre: string; monto: number; ordenes: number }
+    >();
+    let total = 0;
+
+    for (const orden of ordenes) {
+      const propina = Number(orden.propina ?? 0);
+      if (propina <= 0) continue;
+      total += propina;
+      const key = orden.mesero_id ?? 'sin-asignar';
+      const current = map.get(key) ?? {
+        meseroId: orden.mesero_id ?? null,
+        nombre: orden.usuarios?.nombre ?? 'Sin trabajador asignado',
+        monto: 0,
+        ordenes: 0,
+      };
+      current.monto = round2(current.monto + propina);
+      current.ordenes += 1;
+      map.set(key, current);
+    }
+
+    const items = Array.from(map.values()).sort((a, b) => b.monto - a.monto);
+    return { fecha: fechaTexto, total: round2(total), items };
+  }
+
   async getPool(id: string) {
+    const scopedSucursal = this.resolveSucursalFiltro();
     const pozo = await this.prisma.scoped.pozos_propinas.findFirst({
-      where: { id },
+      where: {
+        id,
+        ...(scopedSucursal ? { sucursal_id: scopedSucursal } : {}),
+      },
       include: {
         repartos_propinas: {
           include: { empleados: { select: { id: true, nombre: true } } },
@@ -265,7 +544,11 @@ export class StaffService extends TenantScopedService {
 
     const { start, end } = this.rangoDia(fechaTexto);
     const propinas = await this.prisma.scoped.ordenes.aggregate({
-      where: { sucursal_id: sucursalId, created_at: { gte: start, lt: end } },
+      where: {
+        sucursal_id: sucursalId,
+        estado: { not: 'ANULADA' },
+        created_at: { gte: start, lt: end },
+      },
       _sum: { propina: true },
     });
     const total = round2(Number(propinas._sum.propina ?? 0));
@@ -332,8 +615,12 @@ export class StaffService extends TenantScopedService {
   /** Marca el pozo como pagado. Repetirlo no cambia nada (idempotente). */
   async confirmPool(id: string) {
     const { empresaId, userId } = this.tenant();
+    const scopedSucursal = this.resolveSucursalFiltro();
     const pozo = await this.prisma.scoped.pozos_propinas.findFirst({
-      where: { id },
+      where: {
+        id,
+        ...(scopedSucursal ? { sucursal_id: scopedSucursal } : {}),
+      },
       select: { id: true, sucursal_id: true, estado: true, total: true },
     });
     if (!pozo) throw new NotFoundException('Pozo de propinas no encontrado');

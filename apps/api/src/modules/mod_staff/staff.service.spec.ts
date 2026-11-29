@@ -87,7 +87,15 @@ describe('StaffService (AYCDS-33)', () => {
           empleado_id: EMPLEADO,
           bloque: 'TARDE',
         }),
-        include: { empleados: { select: { id: true, nombre: true } } },
+        include: {
+          empleados: {
+            select: {
+              id: true,
+              nombre: true,
+              roles_empresa: { select: { nombre: true } },
+            },
+          },
+        },
       });
       expect(audit.record).toHaveBeenCalledWith(
         expect.objectContaining({ accion: 'turno.creado' }),

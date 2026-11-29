@@ -22,6 +22,7 @@ function mensaje(error: unknown, fallback: string): string {
 export function useAttendance() {
   const activeBranchId = useActiveBranchId();
   const { notify } = useNotifications();
+  const [fecha, setFecha] = useState(() => diaLima());
   const [empleados, setEmpleados] = useState<Empleado[]>([]);
   const [asistencias, setAsistencias] = useState<Asistencia[]>([]);
   const [pozos, setPozos] = useState<PozoPropina[]>([]);
@@ -35,7 +36,7 @@ export function useAttendance() {
       try {
         const [personal, marcas, propinas] = await Promise.all([
           rrhhApi.listEmpleados({ sucursalId: activeBranchId ?? undefined, signal }),
-          rrhhApi.listAsistencias({ sucursalId: activeBranchId ?? undefined, signal }),
+          rrhhApi.listAsistencias({ sucursalId: activeBranchId ?? undefined, fecha, signal }),
           rrhhApi.listPozos({ sucursalId: activeBranchId ?? undefined, signal }),
         ]);
         setEmpleados(personal);
@@ -48,7 +49,7 @@ export function useAttendance() {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [activeBranchId],
+    [activeBranchId, fecha],
   );
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export function useAttendance() {
         await rrhhApi.marcar({
           empleadoId: empleado.id,
           estado,
+          fecha,
           ...(activeBranchId ? { sucursalId: activeBranchId } : {}),
         });
         notify('Asistencia marcada', `${empleado.nombre}: ${estado.toLowerCase()}.`);
@@ -76,20 +78,40 @@ export function useAttendance() {
         notify('No se pudo marcar', mensaje(problema, 'Reintenta.'));
       }
     },
-    [activeBranchId, notify, refresh],
+    [activeBranchId, fecha, notify, refresh],
+  );
+
+  const marcarSalida = useCallback(
+    async (empleado: Empleado, marca: Asistencia) => {
+      try {
+        await rrhhApi.marcar({
+          empleadoId: empleado.id,
+          estado: marca.estado,
+          fecha,
+          horaSalida: new Date().toISOString(),
+          ...(activeBranchId ? { sucursalId: activeBranchId } : {}),
+        });
+        notify('Salida registrada', `${empleado.nombre}: hora de salida guardada.`);
+        await refresh();
+      } catch (problema) {
+        notify('No se pudo registrar salida', mensaje(problema, 'Reintenta.'));
+      }
+    },
+    [activeBranchId, fecha, notify, refresh],
   );
 
   const calcularPozo = useCallback(async () => {
     try {
       const pozo = await rrhhApi.calcularPozo({
+        fecha,
         ...(activeBranchId ? { sucursalId: activeBranchId } : {}),
       });
-      notify('Pozo calculado', `Total ${pozo.total} entre ${pozo.beneficiarios}.`);
+      notify('Pozo calculado', `Total S/ ${pozo.total.toFixed(2)} entre ${pozo.beneficiarios}.`);
       await refresh();
     } catch (problema) {
       notify('No se pudo calcular', mensaje(problema, 'Revisa las marcaciones.'));
     }
-  }, [activeBranchId, notify, refresh]);
+  }, [activeBranchId, fecha, notify, refresh]);
 
   const confirmarPozo = useCallback(
     async (pozo: PozoPropina) => {
@@ -105,6 +127,8 @@ export function useAttendance() {
   );
 
   return {
+    fecha,
+    setFecha,
     empleados,
     asistencias,
     pozos,
@@ -112,6 +136,7 @@ export function useAttendance() {
     error,
     refresh,
     marcar,
+    marcarSalida,
     calcularPozo,
     confirmarPozo,
   };

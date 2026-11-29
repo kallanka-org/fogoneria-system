@@ -39,9 +39,10 @@ export function tableStatusFromApi(estado: ApiTable["estado"]): TableStatus {
 }
 
 export function tableFromApi(api: ApiTable, id = stableTableId(api.id)): Table {
+  const num = api.numero.trim();
   return {
     id,
-    label: /^mesa\s/i.test(api.numero) ? api.numero : `Mesa ${api.numero}`,
+    label: /^[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(num) ? num : `Mesa ${num}`,
     seats: api.capacidad,
     shape: (api.forma === "REDONDA" ? "round" : "rect") as TableShape,
     status: tableStatusFromApi(api.estado),

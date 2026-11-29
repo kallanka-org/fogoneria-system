@@ -47,7 +47,7 @@ describe('BookingsModule', () => {
     const markup = renderToStaticMarkup(<BookingsModule />);
     expect(markup).toContain('Mesa 1');
     expect(markup).toContain('Mesa 2');
-    expect(markup).toContain('Resumen de mesas');
+    expect(markup).toContain('Mesas totales');
   });
 
   it('la agenda muestra la fecha y el estado vacío', () => {

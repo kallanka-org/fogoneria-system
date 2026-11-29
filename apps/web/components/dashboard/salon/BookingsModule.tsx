@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, CalendarDays } from "lucide-react";
 import type { Mesa } from "@fogoneria/contracts/mod_tables";
 import {
   type Reservation,
@@ -17,11 +19,11 @@ import { Field, Select, Textarea, TextInput } from "@/components/ui/fields";
 import { Modal } from "@/components/ui/Modal";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { TableCard, THead, TH, TR, TD } from "@/components/ui/data-table";
-import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
-import { MiniDonut } from "@/components/dashboard/summaries/charts";
+import { KpiCard } from "@/components/ui/KpiCard";
 import { mesasSummary } from "@/components/dashboard/summaries/summary-selectors";
 import { useSalon, useSalonEnVivo } from "./hooks";
 import { salonApi } from "./api";
+import { ReservationCalendar } from "./ReservationCalendar";
 import { useNow } from "@/lib/use-now";
 import {
   accountTotals,
@@ -74,12 +76,12 @@ const resLabel: Record<ReservationStatus, string> = {
 
 function TableNode({ table, onSelect }: { table: Table; onSelect: () => void }) {
   const color = table.blocked
-    ? "bg-ink-900/[0.04] border-ink-900/20 text-ink-400"
+    ? "bg-ink-900/[0.04] border-ink-900/20 text-ink-400 dark:bg-white/[0.04] dark:border-white/15"
     : table.status === "libre"
-      ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+      ? "bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800/70 dark:text-emerald-300"
       : table.status === "ocupada"
-        ? "bg-red-50 border-red-300 text-red-700"
-        : "bg-amber-50 border-amber-300 text-amber-700";
+        ? "bg-red-50 border-red-300 text-red-700 dark:bg-red-950/50 dark:border-red-800/70 dark:text-red-300"
+        : "bg-amber-50 border-amber-300 text-amber-700 dark:bg-amber-950/50 dark:border-amber-800/70 dark:text-amber-300";
   const shape = table.shape === "round" ? "rounded-full w-20 h-20" : "rounded-2xl w-28 h-20";
   return (
     <button
@@ -155,6 +157,9 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
   const [pendingNoShow, setPendingNoShow] = useState<Reservation | null>(null);
   const [dayFilter, setDayFilter] = useState(limaTodayKey);
   const [apiTables, setApiTables] = useState<Mesa[]>([]);
+  const [registeredCustomers, setRegisteredCustomers] = useState<
+    Array<{ id: string; nombre: string; telefono: string }>
+  >([]);
 
   const refreshApiTables = useCallback(async () => {
     if (!currentUser?.empresaId) return;
@@ -170,6 +175,21 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
     /* eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de mesas desde la API */
     void refreshApiTables();
   }, [refreshApiTables]);
+
+  /* Clientes registrados en CRM para restringir reservas en modo API. */
+  useEffect(() => {
+    if (!hasSession || !formOpen || typeof salonApi.listClientes !== "function") return;
+    const ctrl = new AbortController();
+    void salonApi
+      .listClientes({ limit: 100, signal: ctrl.signal })
+      .then((items) => {
+        if (!ctrl.signal.aborted) setRegisteredCustomers(items);
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setRegisteredCustomers([]);
+      });
+    return () => ctrl.abort();
+  }, [hasSession, formOpen]);
 
   /* Mesas y mesas/reservas en vivo: cualquier cambio en el salón relee la API. */
   const { status: liveStatus } = useSalonEnVivo(hasSession, (kind) => {
@@ -187,29 +207,32 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
 
   const derivedTables = useMemo(() => {
     return tables.map((t) => {
-      const apiTable = apiTables.find((at) => {
-        const num = Number.parseInt(at.numero.replace(/\D/g, ""), 10);
-        return num === t.id || at.numero.toLowerCase() === t.label.toLowerCase();
-      });
+      const apiTable = t.apiId
+        ? (apiTables.find((at) => at.id === t.apiId) ??
+          apiTables.find((at) => {
+            const cleanApi = at.numero.trim().toLowerCase();
+            const cleanLabel = t.label.trim().toLowerCase();
+            return (
+              cleanApi === cleanLabel ||
+              (/^\d+$/.test(cleanApi) && cleanLabel === `mesa ${cleanApi}`)
+            );
+          }))
+        : undefined;
 
-      const hasOpenAccount = accounts.some((a) => {
-        if (a.status !== "abierta") return false;
-        if (a.tableId != null && a.tableId === t.id) return true;
-        if (apiTable && a.tableApiId === apiTable.id) return true;
-        const cleanAcc = a.label.replace(/\s+/g, " ").trim().toLowerCase();
-        const cleanTab = t.label.replace(/\s+/g, " ").trim().toLowerCase();
-        if (cleanAcc === cleanTab) return true;
-        if (cleanAcc === `mesa ${t.id}`) return true;
-        if (cleanAcc.endsWith(` ${t.id}`)) return true;
-        return false;
-      });
-
-      if (hasOpenAccount || apiTable?.estado === "OCUPADA") {
-        return { ...t, status: "ocupada" as const, apiId: apiTable?.id };
-      }
-
-      if (apiTable?.estado === "RESERVADA") {
-        return { ...t, status: "reservada" as const, apiId: apiTable?.id };
+      if (hasSession) {
+        if (apiTable) {
+          if (apiTable.estado === "MANTENIMIENTO" || t.blocked) {
+            return { ...t, status: "reservada" as const, blocked: true, apiId: apiTable.id };
+          }
+          if (apiTable.estado === "OCUPADA") {
+            return { ...t, status: "ocupada" as const, blocked: false, apiId: apiTable.id };
+          }
+          if (apiTable.estado === "RESERVADA") {
+            return { ...t, status: "reservada" as const, blocked: false, apiId: apiTable.id };
+          }
+          return { ...t, status: "libre" as const, blocked: false, apiId: apiTable.id };
+        }
+        return { ...t, apiId: undefined };
       }
 
       return {
@@ -218,7 +241,7 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
         apiId: apiTable?.id,
       };
     });
-  }, [tables, accounts, reservations, apiTables]);
+  }, [tables, accounts, reservations, apiTables, hasSession]);
   const summary = useMemo(() => mesasSummary(derivedTables), [derivedTables]);
 
   /* En modo API el servidor ya filtró por día; en demo se filtra por ISO local. */
@@ -424,18 +447,11 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
 
   return (
     <div>
-      <ModuleSummary
-        kpis={view === "mapa" ? summary.kpis : summary.kpis.slice(0, 3)}
-        chartTitle={view === "mapa" ? "Ocupación del salón" : "Mesas por estado"}
-        chartSubtitle={
-          hasSession
-            ? "Estados reales de la API: órdenes y reservas del día"
-            : "Estados reales: cuenta abierta y reservas de hoy"
-        }
-        ariaLabel="Resumen de mesas"
-      >
-        <MiniDonut data={summary.donut} label="Distribución de mesas por estado" />
-      </ModuleSummary>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        {(view === "mapa" ? summary.kpis : summary.kpis.slice(0, 3)).map((k) => (
+          <KpiCard key={k.label} label={k.label} value={k.value} hint={k.hint} />
+        ))}
+      </div>
 
       {alert && (
         <Card>
@@ -445,6 +461,17 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
 
       {view === "agenda" && (
         <>
+          <ReservationCalendar
+            value={dayFilter}
+            onChange={setDayFilter}
+            countsByDay={reservations.reduce((map, r) => {
+              const key = r.date.slice(0, 10);
+              if (r.status !== "cancelada" && r.status !== "no_show") {
+                map.set(key, (map.get(key) ?? 0) + 1);
+              }
+              return map;
+            }, new Map<string, number>())}
+          />
           <Toolbar
             left={
               <div className="flex items-center gap-3">
@@ -586,13 +613,23 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
 
       {view === "mapa" && (
         <div>
-          <div className="flex items-center justify-between gap-3 mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <p className="text-sm text-ink-400">
               {tablesLoading ? "Cargando mesas de la API…" : `${derivedTables.length} mesas`}
             </p>
-            <Badge tone={liveStatus === "connected" ? "success" : "neutral"} dot>
-              {liveLabel}
-            </Badge>
+            <div className="flex items-center gap-2.5">
+              <Badge tone={liveStatus === "connected" ? "success" : "neutral"} dot>
+                {liveLabel}
+              </Badge>
+              <Link
+                href="/app/modulos/reservas"
+                className="inline-flex items-center gap-2 rounded-full border border-ink-900/15 bg-surface px-4 py-1.5 text-sm font-medium text-ink-800 hover:border-primary/40 hover:text-primary transition-colors"
+              >
+                <CalendarDays size={15} />
+                Ir a reservas
+                <ArrowUpRight size={14} className="text-ink-400" />
+              </Link>
+            </div>
           </div>
           <Card>
             <div className="flex flex-wrap gap-4 justify-center">
@@ -780,20 +817,55 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <Field label="Cliente">
-                <TextInput
-                  type="text"
-                  value={form.customer}
-                  onChange={(e) => setForm({ ...form, customer: e.target.value })}
-                  placeholder="Ej. Camila Duarte"
-                />
-              </Field>
+              {hasSession && registeredCustomers.length > 0 ? (
+                <>
+                  <Field
+                    label="Cliente registrado"
+                    hint="Solo clientes registrados en el sistema."
+                  >
+                    <Select
+                      value={form.customer}
+                      onChange={(e) => {
+                        const picked = registeredCustomers.find((c) => c.nombre === e.target.value);
+                        setForm({
+                          ...form,
+                          customer: e.target.value,
+                          phone: picked?.telefono ?? form.phone,
+                        });
+                      }}
+                    >
+                      <option value="">Seleccionar cliente registrado…</option>
+                      {registeredCustomers.map((c) => (
+                        <option key={c.id} value={c.nombre}>
+                          {c.nombre} · {c.telefono}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <p className="text-xs text-ink-400 mt-1">
+                    ¿Cliente nuevo?{" "}
+                    <Link href="/app/clientes" className="text-primary hover:underline">
+                      Registrarlo en Clientes
+                    </Link>
+                  </p>
+                </>
+              ) : (
+                <Field label="Cliente">
+                  <TextInput
+                    type="text"
+                    value={form.customer}
+                    onChange={(e) => setForm({ ...form, customer: e.target.value })}
+                    placeholder="Ej. Camila Duarte"
+                  />
+                </Field>
+              )}
             </div>
             <div>
               <Field label="Teléfono">
                 <TextInput
                   type="text"
                   value={form.phone}
+                  readOnly={hasSession && registeredCustomers.length > 0}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="+51 999 999 999"
                 />

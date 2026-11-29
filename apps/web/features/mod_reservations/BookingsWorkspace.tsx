@@ -1,56 +1,47 @@
 "use client";
 
-import { Bar, BarChart, ResponsiveContainer, XAxis } from "recharts";
-import { KpiCard } from "@/components/ui/KpiCard";
-import { useLiveData } from "@/components/dashboard/providers/live";
+import Link from "next/link";
+import { ArrowUpRight, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { useSession } from "@/components/dashboard/providers/session";
-import { ChartCard, HubBlocks, type HubLink } from "@/components/dashboard/workspace-ui";
+import { BookingsModule } from "@/components/dashboard/salon/BookingsModule";
 
-const bookingsByDay = [
-  { name: "Lun", v: 4 }, { name: "Mar", v: 6 }, { name: "Mié", v: 5 },
-  { name: "Jue", v: 8 }, { name: "Vie", v: 12 }, { name: "Sáb", v: 15 }, { name: "Dom", v: 9 },
-];
-const tick = { fontSize: 12, fill: "var(--c-mute)" };
-
-/** Workspace Reservas: KPIs + gráfico + columnas. */
+/**
+ * Workspace Reservas: muestra directamente la agenda interactiva con calendario
+ * y tabla de reservas del día, más accesos rápidos al mapa y maestro de mesas.
+ */
 export function BookingsWorkspace() {
   const { currentUser } = useSession();
-  const { tables, reservations } = useLiveData();
   const isSucursal = currentUser?.role === "sucursal";
-  const occupied = tables.filter((t) => t.status === "ocupada").length;
-  const free = tables.filter((t) => t.status === "libre").length;
-  const occupancy = tables.length === 0 ? 0 : Math.round((occupied / tables.length) * 100);
-
-  const acceso: HubLink[] = [
-    { label: "Mapa de mesas", href: "/app/mesas" },
-    { label: "Confirmar reservas", href: "/app/modulos/reservas/agenda" },
-  ];
-  const informes: HubLink[] = [
-    ...(isSucursal ? [{ label: "Maestro de mesas", href: "/app/mesas/maestro" } as HubLink] : []),
-    { label: "Agenda", href: "/app/modulos/reservas/agenda" },
-    { label: "Reservas por día", href: "/app/modulos/reservas/agenda" },
-  ];
 
   return (
-    <div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-        <KpiCard label="Reservas hoy" value={String(reservations.length)} hint="por confirmar" />
-        <KpiCard label="Ocupación actual" value={`${occupancy}%`} hint={`${occupied} de ${tables.length} mesas`} />
-        <KpiCard label="Mesas libres" value={String(free)} hint="ahora mismo" />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-ink-500">
+          Selecciona un día en el calendario para gestionar turnos, confirmar llegadas o crear reservas.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/app/mesas"
+            className="inline-flex items-center gap-2 rounded-full border border-ink-900/15 bg-surface px-4 py-2 text-sm font-medium text-ink-800 hover:border-primary/40 hover:text-primary transition-colors"
+          >
+            <LayoutGrid size={15} />
+            Mapa de mesas
+            <ArrowUpRight size={14} className="text-ink-400" />
+          </Link>
+          {isSucursal && (
+            <Link
+              href="/app/mesas/maestro"
+              className="inline-flex items-center gap-2 rounded-full border border-ink-900/15 bg-surface px-4 py-2 text-sm font-medium text-ink-800 hover:border-primary/40 hover:text-primary transition-colors"
+            >
+              <SlidersHorizontal size={15} />
+              Maestro de mesas
+              <ArrowUpRight size={14} className="text-ink-400" />
+            </Link>
+          )}
+        </div>
       </div>
 
-      <ChartCard title="Reservas por día" subtitle="Última semana">
-        <div className="h-full w-full text-ink-600">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={bookingsByDay} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
-            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={tick} dy={10} />
-            <Bar dataKey="v" fill="currentColor" radius={[4, 4, 0, 0]} barSize={24} />
-          </BarChart>
-        </ResponsiveContainer>
-        </div>
-      </ChartCard>
-
-      <HubBlocks acceso={acceso} informes={informes} />
+      <BookingsModule view="agenda" />
     </div>
   );
 }

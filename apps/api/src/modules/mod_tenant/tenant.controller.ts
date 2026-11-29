@@ -1,7 +1,9 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { AuthenticatedUser } from '../../common/types/authenticated-user.js';
+import { CreateBranchDto } from './dto/branch.dto.js';
 import { TenantService } from './tenant.service.js';
 
 @ApiTags('tenant')
@@ -26,5 +28,17 @@ export class TenantController {
   @ApiOperation({ summary: 'Sucursales visibles para el tenant actual' })
   branches() {
     return this.tenantService.listBranches();
+  }
+
+  @Post('branches')
+  @Roles('ADMIN_GLOBAL')
+  @ApiOperation({
+    summary: 'Crea una sucursal validando el límite de sucursales del plan',
+  })
+  createBranch(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateBranchDto,
+  ) {
+    return this.tenantService.createBranch(user, dto);
   }
 }

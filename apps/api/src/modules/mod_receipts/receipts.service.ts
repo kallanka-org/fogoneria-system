@@ -92,6 +92,16 @@ export class ReceiptsService {
       );
     }
 
+    const anulado = await this.prisma.scoped.comprobantes.findFirst({
+      where: { orden_id: orden.id, estado: 'ANULADA' },
+      select: { id: true, serie_numero: true },
+    });
+    if (anulado) {
+      throw new ConflictException(
+        `La comanda ya fue reembolsada al anular ${anulado.serie_numero} y no puede volver a facturarse`,
+      );
+    }
+
     const serie = SERIE_POR_TIPO[dto.tipo];
     const serieNumero = await this.sequences.nextComprobante(empresaId, serie);
     const total = Number(orden.total);

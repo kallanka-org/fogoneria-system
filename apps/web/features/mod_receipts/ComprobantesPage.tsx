@@ -1,9 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Download, FileSpreadsheet, FileText, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { Field, Select, Textarea, TextInput } from "@/components/ui/fields";
+import { KpiCard } from "@/components/ui/KpiCard";
 import { Modal } from "@/components/ui/Modal";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { TableCard, THead, TH, TR, TD } from "@/components/ui/data-table";
@@ -11,11 +14,6 @@ import { useNotifications } from "@/components/dashboard/providers/notifications
 import { useSession } from "@/components/dashboard/providers/session";
 import { useWorkspaceActions } from "@/components/dashboard/providers/workspace-actions";
 import { useReceipts } from "@/features/mod_receipts/provider";
-import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
-import { MiniDonut } from "@/components/dashboard/summaries/charts";
-import { comprobantesSummary } from "@/components/dashboard/summaries/summary-selectors";
-import { HubBlocks } from "@/components/dashboard/workspace-ui";
-import { Tabs } from "@/components/ui/Tabs";
 import {
   fmtDateTime,
   fmtMoney,
@@ -25,21 +23,38 @@ import {
   nowIso,
   splitIgv,
 } from "@/lib/domain";
+import { canAnnulReceipt } from "@/lib/permissions";
 import type { Receipt, ReceiptType } from "@/lib/erp";
 import { listOrders, type ApiOrder } from "@/lib/orders-api";
 import { comprobanteARecibo, comprobantesApi } from "./api";
+import { exportReceiptsCsv, exportReceiptsExcel } from "./export-receipts";
 import type { Comprobante } from "@fogoneria/contracts/mod_receipts";
 
+function isActiveReceipt(status: Receipt["status"]): boolean {
+  return status === "Pagada" || status === "Emitida";
+}
+
+function receiptTitle(type: ReceiptType): string {
+  if (type === "01") return "FACTURA ELECTRÓNICA";
+  if (type === "07") return "NOTA DE CRÉDITO ELECTRÓNICA";
+  return "BOLETA DE VENTA ELECTRÓNICA";
+}
+
+function receiptShortType(type: ReceiptType): string {
+  if (type === "01") return "Factura";
+  if (type === "07") return "NC";
+  return "Boleta";
+}
+
 /**
- * Comprobantes: boletas, facturas y notas de crédito con ciclo de vida SUNAT.
+ * Comprobantes: bandeja fiscal unificada (consulta, filtros, impresión,
+ * emisión de pendientes y anulación según rol).
  *
- * Con sesión lista/emite/anula contra la API (`features/mod_receipts/api.ts`):
- * la emisión solo acepta una comanda `PAGADA` y el importe lo pone el servidor.
- * Sin sesión se mantiene el flujo demo de `ReceiptsProvider` (CDR y resumen
- * diario simulados). SUNAT real queda «pendiente de OSE».
+ * El cobro regular en Caja ya permite emitir boleta/factura en un solo paso;
+ * esta vista centraliza el control fiscal, reimpresión, pendientes y anulaciones.
  */
 export function ComprobantesPage() {
-  const { hasSession } = useSession();
+  const { hasSession, currentUser } = useSession();
   const {
     receipts,
     setReceipts,
@@ -50,8 +65,10 @@ export function ComprobantesPage() {
   } = useReceipts();
   const { annulReceipt } = useWorkspaceActions();
   const { notify } = useNotifications();
+
   const [modalOpen, setModalOpen] = useState(false);
   const [cdrTarget, setCdrTarget] = useState<Receipt | null>(null);
+  const [printTarget, setPrintTarget] = useState<Receipt | null>(null);
   const [apiRows, setApiRows] = useState<Comprobante[]>([]);
   const [apiLoading, setApiLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -67,35 +84,57 @@ export function ComprobantesPage() {
   });
   const [annulTarget, setAnnulTarget] = useState<Receipt | null>(null);
   const [motivo, setMotivo] = useState("");
-  const [tab, setTab] = useState<"panel" | "gestion">("panel");
+
+  // Filtros horizontales de la tabla
+  const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"" | ReceiptType>("");
+  const [statusFilter, setStatusFilter] = useState<"" | "vigente" | "anulada">("");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [exportOpen]);
+
+  const canAnnul = !hasSession || canAnnulReceipt(currentUser?.role);
+  const canExport = !hasSession || canAnnulReceipt(currentUser?.role);
 
   /** Con sesión, los comprobantes salen de la API; sin sesión, del demo local. */
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    if (!hasSession) return;
-    setApiLoading(true);
-    setApiError(null);
-    try {
-      const [lista, pagadas] = await Promise.all([
-        comprobantesApi.listar({ limit: 100, signal }),
-        listOrders({ estado: "PAGADA", limit: 50, signal }),
-      ]);
-      setApiRows(lista);
-      setPaidOrders(pagadas.items);
-    } catch (error) {
-      if (signal?.aborted) return;
-      setApiError(
-        error instanceof Error ? error.message : "No se pudieron cargar los comprobantes.",
-      );
-    } finally {
-      if (!signal?.aborted) setApiLoading(false);
-    }
-  }, [hasSession]);
+  const refresh = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!hasSession) return;
+      setApiLoading(true);
+      setApiError(null);
+      try {
+        const [lista, pagadas] = await Promise.all([
+          comprobantesApi.listar({ limit: 100, signal }),
+          listOrders({ estado: "PAGADA", limit: 50, signal }),
+        ]);
+        setApiRows(lista);
+        setPaidOrders(pagadas.items);
+      } catch (error) {
+        if (signal?.aborted) return;
+        setApiError(
+          error instanceof Error ? error.message : "No se pudieron cargar los comprobantes.",
+        );
+      } finally {
+        if (!signal?.aborted) setApiLoading(false);
+      }
+    },
+    [hasSession],
+  );
 
   useEffect(() => {
     if (!hasSession) return;
     const controller = new AbortController();
-    // Diferido al siguiente tick: el efecto no debe disparar renders en
-    // cascada (regla `react-hooks/set-state-in-effect`), igual que CajaPage.
     const timer = setTimeout(() => {
       void refresh(controller.signal);
     }, 0);
@@ -109,7 +148,35 @@ export function ComprobantesPage() {
     () => (hasSession ? apiRows.map(comprobanteARecibo) : receipts),
     [hasSession, apiRows, receipts],
   );
-  const summary = useMemo(() => comprobantesSummary(rows), [rows]);
+
+  /** Comandas PAGADAS que todavía no tienen ningún comprobante (ni vigente ni anulado/reembolsado). */
+  const pendingOrders = useMemo(() => {
+    const invoicedIds = new Set(apiRows.map((c) => c.ordenId));
+    return paidOrders.filter((o) => !invoicedIds.has(o.id));
+  }, [apiRows, paidOrders]);
+
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (typeFilter && r.type !== typeFilter) return false;
+      if (statusFilter === "vigente" && !isActiveReceipt(r.status)) return false;
+      if (statusFilter === "anulada" && r.status !== "Anulada") return false;
+      if (!q) return true;
+      return (
+        r.id.toLowerCase().includes(q) ||
+        r.customer.toLowerCase().includes(q) ||
+        r.docNumber.toLowerCase().includes(q) ||
+        r.source.toLowerCase().includes(q)
+      );
+    });
+  }, [rows, query, typeFilter, statusFilter]);
+
+  const vigentes = useMemo(() => rows.filter((r) => isActiveReceipt(r.status)), [rows]);
+  const anuladas = useMemo(() => rows.filter((r) => r.status === "Anulada"), [rows]);
+  const totalFacturado = useMemo(
+    () => vigentes.reduce((sum, r) => sum + r.total, 0),
+    [vigentes],
+  );
 
   const bajasPendientes = rows.filter(
     (r) => r.type === "03" && r.status === "Anulada" && r.bajaResumenId === "RC-pendiente",
@@ -124,10 +191,18 @@ export function ComprobantesPage() {
     form.docType === "" ||
     (form.docType === "1" ? isValidDni(form.docNumber) : isValidRuc(form.docNumber));
   const typeOk = form.receiptType === "03" || form.docType === "6";
-  /** Con API se emite sobre una comanda PAGADA; el importe lo pone el servidor. */
   const canEmit = hasSession
     ? Boolean(ordenId) && docOk && typeOk
     : form.customer.trim() !== "" && Number(form.total) > 0 && docOk && typeOk;
+
+  const openEmitModal = (preselectedOrderId?: string) => {
+    if (preselectedOrderId) {
+      setOrdenId(preselectedOrderId);
+    } else if (hasSession && pendingOrders.length === 1 && !ordenId) {
+      setOrdenId(pendingOrders[0].id);
+    }
+    setModalOpen(true);
+  };
 
   const emit = async () => {
     if (!canEmit) return;
@@ -145,7 +220,14 @@ export function ComprobantesPage() {
         );
         setModalOpen(false);
         setOrdenId("");
-        setForm({ customer: "", total: "", source: "", receiptType: "03", docType: "", docNumber: "" });
+        setForm({
+          customer: "",
+          total: "",
+          source: "",
+          receiptType: "03",
+          docType: "",
+          docNumber: "",
+        });
         await refresh();
       } catch (error) {
         notify(
@@ -184,14 +266,20 @@ export function ComprobantesPage() {
     enviarSunat(receipt);
     notify("Comprobante emitido", `${id} para ${form.customer}.`);
     setModalOpen(false);
-    setForm({ customer: "", total: "", source: "", receiptType: "03", docType: "", docNumber: "" });
+    setForm({
+      customer: "",
+      total: "",
+      source: "",
+      receiptType: "03",
+      docType: "",
+      docNumber: "",
+    });
   };
 
   const annul = async () => {
     if (!annulTarget || !motivo.trim()) return;
 
     if (hasSession) {
-      // La tabla pinta la serie (`B001-…`); la API anula por UUID.
       const comprobante = apiRows.find((row) => row.serieNumero === annulTarget.id);
       if (!comprobante) {
         notify("No se pudo anular", "El comprobante ya no está en la lista: recarga.");
@@ -221,11 +309,32 @@ export function ComprobantesPage() {
     setMotivo("");
   };
 
-  const goTabla = () => {
-    setTab("gestion");
-    requestAnimationFrame(() => {
-      document.getElementById("comp-emitidos")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+  const handleExportCsv = () => {
+    setExportOpen(false);
+    exportReceiptsCsv(filteredRows);
+    notify(
+      "CSV exportado",
+      `${filteredRows.length} comprobante(s) listos para Business Analytics / BI.`,
+    );
+  };
+
+  const handleExportExcel = async () => {
+    setExportOpen(false);
+    setExporting(true);
+    try {
+      await exportReceiptsExcel(filteredRows);
+      notify(
+        "Excel exportado",
+        `${filteredRows.length} comprobante(s) descargados con tabla y resumen.`,
+      );
+    } catch (error) {
+      notify(
+        "No se pudo exportar Excel",
+        error instanceof Error ? error.message : "Intenta nuevamente.",
+      );
+    } finally {
+      setExporting(false);
+    }
   };
 
   const docLabel = (r: Receipt) =>
@@ -233,7 +342,9 @@ export function ComprobantesPage() {
       ? `DNI ${r.docNumber}`
       : r.docType === "6"
         ? `RUC ${r.docNumber}`
-        : "Consumidor final";
+        : r.docNumber
+          ? r.docNumber
+          : "Consumidor final";
 
   const sunatLabels: Record<
     Receipt["estadoSunat"],
@@ -248,201 +359,390 @@ export function ComprobantesPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <Tabs
-          options={[
-            { id: "panel", label: "Panel" },
-            { id: "gestion", label: "Emitir comprobante" },
-          ]}
-          value={tab}
-          onChange={setTab}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <KpiCard
+          label="Emitidos"
+          value={String(rows.length)}
+          hint="series B001 / F001 / NC01"
+        />
+        <KpiCard
+          label="Facturado"
+          value={fmtMoney(totalFacturado)}
+          hint={`${vigentes.length} vigente(s)`}
+        />
+        <KpiCard
+          label="Anulados"
+          value={String(anuladas.length)}
+          hint={anuladas.length === 0 ? "sin anulaciones" : "bajas / notas de crédito"}
+        />
+        <KpiCard
+          label={hasSession ? "Pendientes de emitir" : "Bajas pendientes"}
+          value={String(hasSession ? pendingOrders.length : bajasPendientes)}
+          hint={hasSession ? "cobros sin comprobante" : "por resumen diario"}
         />
       </div>
 
-      {tab === "panel" && (
-        <>
-          <div id="comp-resumen" className="scroll-mt-4">
-            <ModuleSummary
-              kpis={summary.kpis}
-              chartTitle="Pagadas vs anuladas"
-              chartSubtitle="Estado de tu facturación"
-              ariaLabel="Resumen de comprobantes"
-            >
-              <MiniDonut data={summary.donut} label="Comprobantes pagados y anulados" />
-            </ModuleSummary>
-          </div>
-          <div className="mt-8">
-            <HubBlocks
-              acceso={[{ label: "Emitir comprobante", onSelect: () => setTab("gestion") }]}
-              informes={[
-                { label: "Pagadas vs anuladas", href: "#comp-resumen" },
-                { label: "Emitidos", onSelect: goTabla },
-              ]}
-            />
-          </div>
-        </>
+      {hasSession && pendingOrders.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/70 px-4 py-3 dark:border-amber-800/60 dark:bg-amber-950/30">
+          <p className="text-sm text-amber-900 dark:text-amber-200">
+            Hay <strong className="font-semibold">{pendingOrders.length}</strong> comanda(s)
+            cobrada(s) sin comprobante emitido. Recuerda que también puedes emitirlos directo al
+            cobrar en Caja.
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => openEmitModal(pendingOrders[0].id)}
+          >
+            Emitir pendiente
+          </Button>
+        </div>
       )}
 
-      {tab === "gestion" && (
-        <>
-          <Toolbar
-            left={
-              <p className="text-sm text-ink-400">
-                {rows.length} comprobantes. Series B001 / F001 / T001 ·{" "}
-                {hasSession
-                  ? apiLoading
-                    ? "cargando…"
-                    : (apiError ?? "SUNAT pendiente de OSE.")
-                  : bajasPendientes > 0
-                    ? `${bajasPendientes} baja(s) pendiente(s) de resumen diario.`
-                    : "sin bajas pendientes."}
-              </p>
-            }
-            right={
-              <div className="flex flex-wrap gap-2 justify-end">
-                {!hasSession && (
-                  <>
-                    <Button
-                      variant="secondary"
-                      disabled={bajasPendientes === 0}
-                      onClick={() => {
-                        const res = generarResumenDiario();
-                        if (res) {
-                          notify(
-                            "Resumen diario generado",
-                            `${res.resumenId} · ${res.count} baja(s) comunicada(s).`,
-                          );
-                        }
-                      }}
-                    >
-                      Resumen diario ({bajasPendientes})
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        toggleSunatContingencia();
-                        notify(
-                          sunatContingencia ? "Contingencia desactivada" : "Contingencia activada",
-                          sunatContingencia
-                            ? "El envío a SUNAT vuelve a estar disponible."
-                            : "Los CPE quedarán en cola: la venta no se detiene.",
-                        );
-                      }}
-                    >
-                      Contingencia SUNAT: {sunatContingencia ? "ON" : "OFF"}
-                    </Button>
-                  </>
-                )}
-                <Button onClick={() => setModalOpen(true)}>
-                  + Emitir comprobante
-                </Button>
-              </div>
-            }
-          />
-
-          <div id="comp-emitidos" className="scroll-mt-4">
-            <TableCard>
-              <THead>
-                <tr>
-                  <TH>Número</TH>
-                  <TH>Fecha</TH>
-                  <TH>Cliente</TH>
-                  <TH>Documento</TH>
-                  <TH right>Total</TH>
-                  <TH>Estado</TH>
-                  <TH>SUNAT</TH>
-                  <TH right>Acciones</TH>
-                </tr>
-              </THead>
-              <tbody>
-                {rows.map((r) => {
-                  const sunat = sunatLabels[r.estadoSunat];
-                  return (
-                    <TR key={r.id}>
-                      <TD tone="strong" nowrap>
-                        <span className="tnum">{r.id}</span>
-                        <span className="text-xs text-ink-400 ml-1.5">
-                          {r.type === "07" ? "NC" : r.type === "01" ? "Factura" : "Boleta"}
-                        </span>
-                        {r.refId && (
-                          <span className="text-xs text-ink-400 block">ref {r.refId}</span>
-                        )}
-                      </TD>
-                      <TD tone="muted" nowrap>
-                        <span className="text-nav">{r.date}</span>
-                      </TD>
-                      <TD tone="strong">{r.customer}</TD>
-                      <TD>{docLabel(r)}</TD>
-                      <TD tone="strong" nowrap className="tnum">
-                        {fmtMoney(r.total)}
-                      </TD>
-                      <TD>
-                        <Badge tone={r.status === "Pagada" ? "success" : r.status === "Anulada" ? "danger" : "neutral"} dot>
-                          {r.status}
-                        </Badge>
-                      </TD>
-                      <TD nowrap>
-                        {hasSession ? (
-                          <Badge tone="neutral" dot>
-                            Pendiente de OSE
-                          </Badge>
-                        ) : (
-                          <>
-                            <Badge tone={sunat.tone} dot>
-                              {sunat.label}
-                            </Badge>
-                            {r.bajaResumenId && (
-                              <span className="text-xs text-ink-400 block mt-0.5">{r.bajaResumenId}</span>
-                            )}
-                          </>
-                        )}
-                      </TD>
-                      <TD right nowrap>
-                        <span className="flex items-center gap-3 justify-end">
-                          {!hasSession &&
-                            r.status !== "Anulada" &&
-                            (r.estadoSunat === "en_cola" || r.estadoSunat === "rechazado") && (
-                              <button
-                                type="button"
-                                onClick={() => enviarSunat(r)}
-                                className="text-ink-400 hover:text-ink-900 font-medium text-nav cursor-pointer"
-                              >
-                                {r.estadoSunat === "rechazado" ? "Reenviar" : "Enviar"}
-                              </button>
-                            )}
-                          {!hasSession && r.cdr && (
-                            <button
-                              type="button"
-                              onClick={() => setCdrTarget(r)}
-                              className="text-ink-400 hover:text-ink-900 font-medium text-nav cursor-pointer"
-                            >
-                              CDR
-                            </button>
-                          )}
-                          {r.status === "Pagada" ? (
-                            <button
-                              type="button"
-                              onClick={() => setAnnulTarget(r)}
-                              className="text-ink-400 hover:text-ink-900 font-medium text-nav cursor-pointer"
-                            >
-                              Anular
-                            </button>
-                          ) : (
-                            r.status === "Anulada" && (
-                              <span className="text-nav text-ink-400" title={r.motivoAnulacion}>
-                                {r.motivoAnulacion ?? "-"}
-                              </span>
-                            )
-                          )}
-                        </span>
-                      </TD>
-                    </TR>
-                  );
-                })}
-              </tbody>
-            </TableCard>
+      <Toolbar
+        left={
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <TextInput
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar serie, cliente o DNI/RUC"
+              aria-label="Buscar comprobante"
+              className="w-full sm:w-64"
+            />
+            <Select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as "" | ReceiptType)}
+              aria-label="Filtrar por tipo"
+              className="w-full sm:w-40"
+            >
+              <option value="">Todos los tipos</option>
+              <option value="03">Boleta</option>
+              <option value="01">Factura</option>
+              <option value="07">Nota de crédito</option>
+            </Select>
+            <Select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "" | "vigente" | "anulada")}
+              aria-label="Filtrar por estado"
+              className="w-full sm:w-40"
+            >
+              <option value="">Todos los estados</option>
+              <option value="vigente">Vigentes</option>
+              <option value="anulada">Anuladas</option>
+            </Select>
+            <span className="text-xs text-ink-400 whitespace-nowrap">
+              {apiLoading
+                ? "Cargando…"
+                : apiError
+                  ? apiError
+                  : `${filteredRows.length} de ${rows.length}`}
+            </span>
           </div>
-        </>
+        }
+        right={
+          <div className="flex flex-wrap gap-2 justify-end">
+            {!hasSession && (
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={bajasPendientes === 0}
+                  onClick={() => {
+                    const res = generarResumenDiario();
+                    if (res) {
+                      notify(
+                        "Resumen diario generado",
+                        `${res.resumenId} · ${res.count} baja(s) comunicada(s).`,
+                      );
+                    }
+                  }}
+                >
+                  Resumen diario ({bajasPendientes})
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    toggleSunatContingencia();
+                    notify(
+                      sunatContingencia ? "Contingencia desactivada" : "Contingencia activada",
+                      sunatContingencia
+                        ? "El envío a SUNAT vuelve a estar disponible."
+                        : "Los CPE quedarán en cola: la venta no se detiene.",
+                    );
+                  }}
+                >
+                  Contingencia SUNAT: {sunatContingencia ? "ON" : "OFF"}
+                </Button>
+              </>
+            )}
+            {canExport && filteredRows.length > 0 && (
+              <div ref={exportMenuRef} className="relative">
+                <Button
+                  variant="secondary"
+                  disabled={exporting}
+                  onClick={() => setExportOpen((v) => !v)}
+                  aria-expanded={exportOpen}
+                  aria-haspopup="menu"
+                >
+                  <Download size={15} className="mr-1.5" />
+                  {exporting ? "Exportando…" : "Exportar"}
+                  <ChevronDown size={14} className="ml-1.5 opacity-70" />
+                </Button>
+                {exportOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-56 rounded-2xl border border-ink-900/10 bg-surface p-1.5 shadow-lg z-30"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void handleExportExcel()}
+                      className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-primary/[0.06] transition-colors cursor-pointer"
+                    >
+                      <FileSpreadsheet size={16} className="mt-0.5 shrink-0 text-emerald-600" />
+                      <span>
+                        <span className="block font-medium text-ink-900">Excel (.xlsx)</span>
+                        <span className="block text-xs text-ink-400">
+                          Tabla formateada + hoja Resumen
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleExportCsv}
+                      className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-primary/[0.06] transition-colors cursor-pointer"
+                    >
+                      <FileText size={16} className="mt-0.5 shrink-0 text-ink-500" />
+                      <span>
+                        <span className="block font-medium text-ink-900">CSV (.csv)</span>
+                        <span className="block text-xs text-ink-400">
+                          Tabla plana lista para BI / Power BI
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            <Button onClick={() => openEmitModal()}>
+              + Emitir comprobante
+              {hasSession && pendingOrders.length > 0 ? ` (${pendingOrders.length})` : ""}
+            </Button>
+          </div>
+        }
+      />
+
+      {filteredRows.length === 0 ? (
+        <Card>
+          <p className="text-sm text-ink-400">
+            {rows.length === 0
+              ? "Aún no hay comprobantes emitidos. Al cobrar una comanda en Caja podrás emitir su boleta o factura al instante."
+              : "Ningún comprobante coincide con los filtros seleccionados."}
+          </p>
+        </Card>
+      ) : (
+        <div id="comp-emitidos" className="scroll-mt-4">
+          <TableCard>
+            <THead>
+              <tr>
+                <TH>Número</TH>
+                <TH>Fecha</TH>
+                <TH>Cliente</TH>
+                <TH>Documento</TH>
+                <TH right>Total</TH>
+                <TH>Estado</TH>
+                <TH>SUNAT</TH>
+                <TH right>Acciones</TH>
+              </tr>
+            </THead>
+            <tbody>
+              {filteredRows.map((r) => {
+                const sunat = sunatLabels[r.estadoSunat];
+                const active = isActiveReceipt(r.status);
+                return (
+                  <TR key={r.id}>
+                    <TD tone="strong" nowrap>
+                      <span className="tnum">{r.id}</span>
+                      <span className="text-xs text-ink-400 ml-1.5">
+                        {receiptShortType(r.type)}
+                      </span>
+                      {r.refId && (
+                        <span className="text-xs text-ink-400 block">ref {r.refId}</span>
+                      )}
+                    </TD>
+                    <TD tone="muted" nowrap>
+                      <span className="text-nav">{r.date}</span>
+                    </TD>
+                    <TD tone="strong">
+                      {r.customer}
+                      {r.source && (
+                        <span className="text-xs text-ink-400 block">{r.source}</span>
+                      )}
+                    </TD>
+                    <TD>{docLabel(r)}</TD>
+                    <TD tone="strong" nowrap className="tnum">
+                      {fmtMoney(r.total)}
+                    </TD>
+                    <TD>
+                      <Badge
+                        tone={active ? "success" : r.status === "Anulada" ? "danger" : "neutral"}
+                        dot
+                      >
+                        {r.status}
+                      </Badge>
+                    </TD>
+                    <TD nowrap>
+                      {hasSession ? (
+                        <Badge tone="neutral" dot>
+                          Pendiente de OSE
+                        </Badge>
+                      ) : (
+                        <>
+                          <Badge tone={sunat.tone} dot>
+                            {sunat.label}
+                          </Badge>
+                          {r.bajaResumenId && (
+                            <span className="text-xs text-ink-400 block mt-0.5">
+                              {r.bajaResumenId}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </TD>
+                    <TD right nowrap>
+                      <span className="flex items-center gap-3 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setPrintTarget(r)}
+                          className="inline-flex items-center gap-1 text-ink-500 hover:text-ink-900 font-medium text-nav cursor-pointer"
+                        >
+                          <Printer size={14} />
+                          Ver
+                        </button>
+                        {!hasSession &&
+                          r.status !== "Anulada" &&
+                          (r.estadoSunat === "en_cola" || r.estadoSunat === "rechazado") && (
+                            <button
+                              type="button"
+                              onClick={() => enviarSunat(r)}
+                              className="text-ink-400 hover:text-ink-900 font-medium text-nav cursor-pointer"
+                            >
+                              {r.estadoSunat === "rechazado" ? "Reenviar" : "Enviar"}
+                            </button>
+                          )}
+                        {!hasSession && r.cdr && (
+                          <button
+                            type="button"
+                            onClick={() => setCdrTarget(r)}
+                            className="text-ink-400 hover:text-ink-900 font-medium text-nav cursor-pointer"
+                          >
+                            CDR
+                          </button>
+                        )}
+                        {active && canAnnul ? (
+                          <button
+                            type="button"
+                            onClick={() => setAnnulTarget(r)}
+                            className="text-ink-400 hover:text-persimmon-600 font-medium text-nav cursor-pointer"
+                          >
+                            Anular
+                          </button>
+                        ) : (
+                          r.status === "Anulada" && (
+                            <span
+                              className="text-nav text-ink-400 max-w-36 truncate"
+                              title={r.motivoAnulacion}
+                            >
+                              {r.motivoAnulacion ?? "-"}
+                            </span>
+                          )
+                        )}
+                      </span>
+                    </TD>
+                  </TR>
+                );
+              })}
+            </tbody>
+          </TableCard>
+        </div>
+      )}
+
+      {printTarget && (
+        <Modal
+          onClose={() => setPrintTarget(null)}
+          title={`Comprobante · ${printTarget.id}`}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setPrintTarget(null)}>
+                Cerrar
+              </Button>
+              <Button
+                onClick={() => {
+                  if (typeof window !== "undefined") window.print();
+                }}
+              >
+                <Printer size={15} className="mr-1.5" />
+                Imprimir
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4 text-sm">
+            <div className="text-center border-b border-ink-900/10 pb-3">
+              <p className="text-base font-semibold text-ink-900">
+                La Fogonería
+              </p>
+              <p className="text-xs font-medium tracking-wide text-ink-500 mt-0.5">
+                {receiptTitle(printTarget.type)}
+              </p>
+              <p className="text-lg font-bold text-ink-900 tnum mt-1">{printTarget.id}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-y-2 text-nav">
+              <span className="text-ink-400">Fecha de emisión</span>
+              <span className="text-right text-ink-800 tnum">{printTarget.date}</span>
+              <span className="text-ink-400">Cliente</span>
+              <span className="text-right text-ink-800">{printTarget.customer}</span>
+              <span className="text-ink-400">Documento</span>
+              <span className="text-right text-ink-800 tnum">{docLabel(printTarget)}</span>
+              <span className="text-ink-400">Referencia</span>
+              <span className="text-right text-ink-800">{printTarget.source || "—"}</span>
+              <span className="text-ink-400">Estado</span>
+              <span className="text-right">
+                <Badge
+                  tone={isActiveReceipt(printTarget.status) ? "success" : "danger"}
+                  dot
+                >
+                  {printTarget.status}
+                </Badge>
+              </span>
+            </div>
+
+            <div className="rounded-2xl border border-ink-900/10 p-3.5 space-y-1.5">
+              <div className="flex justify-between text-nav text-ink-600">
+                <span>Op. Gravada</span>
+                <span className="tnum">{fmtMoney(printTarget.subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-nav text-ink-600">
+                <span>IGV (18%)</span>
+                <span className="tnum">{fmtMoney(printTarget.igv)}</span>
+              </div>
+              <div className="flex justify-between text-base font-semibold text-ink-900 pt-2 border-t border-ink-900/10">
+                <span>Importe total</span>
+                <span className="tnum">{fmtMoney(printTarget.total)}</span>
+              </div>
+            </div>
+
+            {printTarget.motivoAnulacion && (
+              <p className="text-xs text-danger">
+                Anulado: {printTarget.motivoAnulacion}
+              </p>
+            )}
+            <p className="text-xs text-ink-400 text-center">
+              Representación impresa del comprobante electrónico · Moneda: Soles (PEN).
+            </p>
+          </div>
+        </Modal>
       )}
 
       {annulTarget && (
@@ -553,7 +853,7 @@ export function ComprobantesPage() {
       {modalOpen && (
         <Modal
           onClose={() => setModalOpen(false)}
-          title={hasSession ? "Emitir comprobante" : `Emitir comprobante · ${nextNumber}`}
+          title={hasSession ? "Emitir comprobante pendiente" : `Emitir comprobante · ${nextNumber}`}
           footer={
             <>
               <Button variant="ghost" onClick={() => setModalOpen(false)}>
@@ -629,24 +929,21 @@ export function ComprobantesPage() {
             {hasSession ? (
               <div className="sm:col-span-2">
                 <Field
-                  label="Comanda cobrada"
-                  hint="Solo se emite sobre una comanda PAGADA; el importe lo pone el servidor."
+                  label="Comanda cobrada sin comprobante"
+                  hint="Solo aparecen comandas PAGADAS que aún no tienen boleta o factura activa."
                 >
-                  <Select
-                    value={ordenId}
-                    onChange={(e) => setOrdenId(e.target.value)}
-                  >
+                  <Select value={ordenId} onChange={(e) => setOrdenId(e.target.value)}>
                     <option value="">Selecciona una comanda</option>
-                    {paidOrders.map((orden) => (
+                    {pendingOrders.map((orden) => (
                       <option key={orden.id} value={orden.id}>
                         {orden.numero_orden} · {fmtMoney(Number(orden.total))}
                       </option>
                     ))}
                   </Select>
                 </Field>
-                {paidOrders.length === 0 && (
+                {pendingOrders.length === 0 && (
                   <p className="text-xs text-ink-400 mt-1">
-                    No hay comandas cobradas sin comprobante. Cobra en Caja y vuelve aquí.
+                    Todas las comandas cobradas ya tienen comprobante emitido.
                   </p>
                 )}
               </div>
@@ -663,7 +960,7 @@ export function ComprobantesPage() {
                   </Field>
                 </div>
                 <div>
-                  <Field label="Total ($)" hint="Incluye IGV 18%; se desglosa al emitir.">
+                  <Field label="Total (S/)" hint="Incluye IGV 18%; se desglosa al emitir.">
                     <TextInput
                       type="number"
                       value={form.total}

@@ -31,6 +31,10 @@ describe('StaffService CRUD empleados/roles, tipsByWorker y StaffController', ()
         ordenes: {
           findMany: vi.fn().mockResolvedValue([]),
         },
+        movimientos_caja: {
+          findMany: vi.fn().mockResolvedValue([]),
+          aggregate: vi.fn().mockResolvedValue({ _sum: { monto: '0' } }),
+        },
         sucursales: { findFirst: vi.fn() },
       },
     };
@@ -126,11 +130,11 @@ describe('StaffService CRUD empleados/roles, tipsByWorker y StaffController', ()
 
   it('calcula tipsByWorker agrupado por mesero y lista pozos por fecha', async () => {
     const { prisma, service } = build();
-    prisma.scoped.ordenes.findMany.mockResolvedValue([
-      { mesero_id: 'u1', propina: '10.00', usuarios: { nombre: 'Ana' } },
-      { mesero_id: 'u1', propina: '5.50', usuarios: { nombre: 'Ana' } },
-      { mesero_id: null, propina: '4.00', usuarios: null },
-      { mesero_id: 'u2', propina: '0', usuarios: { nombre: 'Luis' } },
+    prisma.scoped.movimientos_caja.findMany.mockResolvedValue([
+      { monto: '10.00', ordenes: { mesero_id: 'u1', usuarios: { nombre: 'Ana' } } },
+      { monto: '5.50', ordenes: { mesero_id: 'u1', usuarios: { nombre: 'Ana' } } },
+      { monto: '4.00', ordenes: null },
+      { monto: '0', ordenes: { mesero_id: 'u2', usuarios: { nombre: 'Luis' } } },
     ]);
 
     const res = await service.tipsByWorker({ fecha: '2026-11-28' });

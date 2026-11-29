@@ -58,9 +58,10 @@ describe('permisos del salón y la caja', () => {
       expect(canCheckout(rol)).toBe(true);
     }
     expect(canCheckout('cocina')).toBe(false);
-    for (const rol of ['sucursal', 'mesero', 'admin'] as const) {
+    for (const rol of ['sucursal', 'admin'] as const) {
       expect(canAnnulAccount(rol)).toBe(true);
     }
+    expect(canAnnulAccount('mesero')).toBe(false);
     expect(canAnnulAccount('cajero')).toBe(false);
   });
 

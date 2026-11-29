@@ -27,7 +27,6 @@ import {
   type TableAccount,
 } from "@/lib/domain";
 import { canAnnulAccount, canCheckout, canCreateOrder, canOpenAccount } from "@/lib/permissions";
-import { useWaiterPermissions } from "@/lib/waiter-permissions";
 import * as ordersApi from "@/lib/orders-api";
 
 const bffClient = createClient({ baseUrl: "/api/backend" });
@@ -47,7 +46,6 @@ export function AccountPanel({ account, onBack }: { account: TableAccount; onBac
   const { notify } = useNotifications();
   const { orders, tables, refreshOrders, refreshTables } = useLiveData();
   const { setAccounts } = useAccounts();
-  const { permissions: waiterPerms } = useWaiterPermissions(currentUser?.empresaId);
   const {
     updateAccountItem,
     removeAccountItem,
@@ -296,12 +294,12 @@ export function AccountPanel({ account, onBack }: { account: TableAccount; onBac
         right={
           canEdit ? (
             <div className="flex gap-2">
-              {canAnnulAccount(role, waiterPerms) && (
+              {canAnnulAccount(role) && (
                 <Button variant="secondary" onClick={() => setPendingAnnul(true)}>
                   Anular cuenta
                 </Button>
               )}
-              {canCheckout(role, waiterPerms) && (
+              {canCheckout(role) && (
                 <Button
                   variant="secondary"
                   onClick={() => {

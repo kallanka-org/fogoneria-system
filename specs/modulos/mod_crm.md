@@ -1,6 +1,6 @@
 # crm — especificación
 
-**Estado:** API real; fidelización demo · **Última revisión:** 2026-11-21
+**Estado:** Real (clientes, fidelización y QR público) · **Última revisión:** 2026-11-29
 
 ## 1. Propósito
 
@@ -11,7 +11,7 @@ Conocer al comensal: historial de visitas, segmento derivado y puntos por consum
 | Capa | Dónde vive | Estado |
 |---|---|---|
 | Backend | `apps/api/src/modules/mod_crm/` | real |
-| Web | `apps/web/features/mod_crm/` (`ClientesPage` real, `LoyaltyPage` demo, hub) | Mixto |
+| Web | `apps/web/features/mod_crm/` (`ClientesPage`, `LoyaltyPage`, `LoyaltyHubPage`, `ClubQrModal`) + `/club/[empresaId]` | real |
 | Contrato | `packages/contracts/src/mod_crm.ts` | sí |
 | Datos | `clientes`, `movimientos_puntos`, `config_lealtad`, `canjes_cupones`, `ordenes` | `20261019000000_init` |
 
@@ -29,6 +29,8 @@ Conocer al comensal: historial de visitas, segmento derivado y puntos por consum
 | `POST` | `/crm/process` | admin, sucursal | Fuerza el worker de consumos |
 | `GET` | `/crm/config` | admin, sucursal | Configuración de lealtad |
 | `PATCH` | `/crm/config` | admin, sucursal | Actualiza umbrales/puntos |
+| `GET` | `/crm/public/:empresaId` | público (rate limit) | Info del club para el QR |
+| `POST` | `/crm/public/:empresaId/join` | público (rate limit + consentimiento) | Afiliación idempotente sin PII |
 
 Reglas:
 - `visitas` = comandas `PAGADA` del cliente; `segmento` se **deriva** por umbrales de `config_lealtad` (`FRECUENTE` ≥5, `VIP` ≥20 por defecto).
@@ -36,6 +38,7 @@ Reglas:
 - El movimiento guarda el importe en positivo; el signo lo da el tipo (`GANANCIA` suma, `CANJE`/`CADUCIDAD` restan).
 - El saldo se recalcula desde los movimientos; canje > saldo → **400**.
 - El ajuste manual exige `sucursalId` para `ADMIN_GLOBAL` (el token no la trae).
+- **Club público:** solo empresas `ACTIVE`/`TRIAL`; `GET` devuelve nombre y reglas; `POST` exige `aceptaPrivacidad`, es idempotente por teléfono y **no devuelve nombre, puntos ni visitas** (anti-enumeración). El consentimiento queda en auditoría sin PII. Rate limit en API y BFF; el QR no usa sesión.
 
 ## 4. Datos
 
@@ -46,8 +49,8 @@ Reglas:
 ## 5. UI y rutas
 
 - `/app/clientes` → `ClientesPage`: búsqueda por nombre/teléfono, filtro por segmento, ficha con movimientos y ajuste.
-- `/app/modulos/fidelizacion/regla` → `LoyaltyPage` (**demo**); `crmApi.config()`/`actualizarConfig()` listos para conectarla.
-- `/app/modulos/fidelizacion` → `LoyaltyHubPage`.
+- `/app/modulos/fidelizacion/regla` → `LoyaltyPage`: configuración real con `crmApi.config()`/`actualizarConfig()`.
+- `/app/modulos/fidelizacion` → `LoyaltyHubPage` con tarjetas y QR público (`ClubQrModal` → `/club/[empresaId]`).
 - F6: `CrmProvider`/`useCrm` (`features/mod_crm/provider.tsx`) es el dueño del estado demo de clientes; persiste `fogoneria:crm:v1:<tenant>`. La migración desde `ErpState` v2 y la **purga** del campo legacy corren en el loader de `ModulesProvider`, antes de su primer guardado; el provider deja un fallback de solo lectura para montajes aislados. Sincroniza entre pestañas con `BroadcastChannel` (`fogoneria:crm-sync:<tenant>`) ignorando el eco propio. `ModulesProvider` reexporta `customers`/`setCustomers` para compatibilidad.
 
 ## 6. Pruebas
@@ -64,10 +67,10 @@ Reglas:
 
 | Suite | Archivo |
 |---|---|
-| Unit | `crm.service.spec.ts`, `crm.rules.spec.ts` |
+| Unit | `crm.service.spec.ts`, `crm.rules.spec.ts`, `crm.public.spec.ts`, `crm.service.extra.spec.ts`, `crm.service.f4.spec.ts` |
 | e2e | `test/crm.e2e-spec.ts` |
 | DB | `test/db/crm.db-spec.ts` |
-| Web | `features/mod_crm/crm.test.ts` |
+| Web | `features/mod_crm/crm.test.ts`, `LoyaltyPage.rtl.test.tsx`, `ClubQrModal.rtl.test.tsx`, `app/club/[empresaId]/ClubJoinClient.rtl.test.tsx`, `app/api/public/club/[empresaId]/route.test.ts` |
 
 ## 7. Deuda conocida
 
@@ -77,10 +80,10 @@ Reglas:
 
 - Fase 1 de paridad (2026-11-21): `features/mod_crm/module.ts` describe la entrada del registry/nav generado (`pnpm gen:modules`); la ruta `/app/clientes` y el estado en `ModulesProvider` no cambian.
 
-- **Actualización (2026-11-28)**: rediseñado `LoyaltyHubPage` con tarjetas visuales interactivas y ejes en gráfico, barra horizontal de filtros en `ClientesPage`, modal QR público de afiliación (`/club/[empresaId]` + `/api/public/club/[empresaId]`).
-- `LoyaltyPage` sigue demo (reglas de fidelización).
+- **Actualización (2026-11-29)**: `LoyaltyPage` conectada a la API, hub rediseñado, QR público `/club/[empresaId]` + BFF `/api/public/club/[empresaId]`, consentimiento y anti-enumeración.
 - `coupons` del demo siguen en `ModulesProvider` hasta completar F6.
 - Los puntos otorgados por consumo dependen del worker: si el cron no corre, se puede forzar con `POST /crm/process`.
+- El QR público no verifica propiedad del teléfono (sin OTP); el alta es idempotente y no revela datos existentes.
 
 ## 8. Trazabilidad
 
@@ -90,5 +93,6 @@ Reglas:
 
 ## 9. Próximos pasos
 
-1. Conectar `LoyaltyPage` a `/crm/config`.
-2. Evaluar canje en el cobro (hoy es ajuste manual).
+1. Evaluar canje en el cobro (hoy es ajuste manual).
+2. Verificación OTP del celular en la afiliación pública si se quieren mostrar puntos al comensal.
+3. Rate limit distribuido (Redis/edge) si se despliega en varias instancias.

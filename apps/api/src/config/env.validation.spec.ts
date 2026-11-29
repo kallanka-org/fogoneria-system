@@ -73,12 +73,19 @@ describe('validateEnv', () => {
       'DATABASE_URL es obligatoria en producción',
     );
     expect(() =>
-      validateEnv({ NODE_ENV: 'production', DATABASE_URL: 'postgresql://x' }),
+      validateEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://x',
+        DATABASE_URL_RLS: 'postgresql://x',
+        DATABASE_URL_SAAS: 'postgresql://x',
+      }),
     ).toThrow('JWT_SECRET es obligatoria en producción');
     expect(() =>
       validateEnv({
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://x',
+        DATABASE_URL_RLS: 'postgresql://x',
+        DATABASE_URL_SAAS: 'postgresql://x',
         JWT_SECRET: 'corto',
       }),
     ).toThrow('JWT_SECRET debe tener al menos 32 caracteres en producción');
@@ -86,8 +93,13 @@ describe('validateEnv', () => {
       validateEnv({
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://x',
+        DATABASE_URL_RLS: 'postgresql://x',
+        DATABASE_URL_SAAS: 'postgresql://x',
         JWT_SECRET: 'x'.repeat(32),
       }),
     ).not.toThrow();
+    expect(() =>
+      validateEnv({ NODE_ENV: 'production', DATABASE_URL: 'postgresql://x' }),
+    ).toThrow('DATABASE_URL_RLS es obligatoria en producción');
   });
 });

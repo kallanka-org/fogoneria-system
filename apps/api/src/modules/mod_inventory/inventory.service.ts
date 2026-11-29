@@ -425,36 +425,69 @@ export class InventoryService {
       throw new BadRequestException('La cantidad debe ser mayor a 0');
     }
 
-    let stockRow = await this.prisma.scoped.stocks_sucursal.findFirst({
-      where: { sucursal_id: sucursalId, insumo_id: insumo.id },
-      select: { cantidad: true, stock_minimo: true },
-    });
-    if (!stockRow) {
-      stockRow = await this.prisma.scoped.stocks_sucursal.create({
-        data: {
-          empresa_id: ctx.empresaId,
+    const cantidad = round3(dto.cantidad);
+    let actual = 0;
+    let resultante = 0;
+    let aplicado = false;
+
+    for (let intento = 0; intento < 3; intento += 1) {
+      let stockRow = await this.prisma.scoped.stocks_sucursal.findFirst({
+        where: { sucursal_id: sucursalId, insumo_id: insumo.id },
+        select: { cantidad: true },
+      });
+      if (!stockRow) {
+        try {
+          stockRow = await this.prisma.scoped.stocks_sucursal.create({
+            data: {
+              empresa_id: ctx.empresaId,
+              sucursal_id: sucursalId,
+              insumo_id: insumo.id,
+              cantidad: 0,
+              stock_minimo: 0,
+            },
+            select: { cantidad: true },
+          });
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          continue;
+        }
+      }
+
+      actual = Number(stockRow.cantidad);
+      if (dto.tipo !== 'ENTRADA' && dto.tipo !== 'AJUSTE' && cantidad > actual) {
+        throw new ConflictException(
+          `Stock insuficiente: disponible ${round3(actual)} ${insumo.unidad}`,
+        );
+      }
+
+      resultante =
+        dto.tipo === 'ENTRADA'
+          ? round3(actual + cantidad)
+          : dto.tipo === 'AJUSTE'
+            ? round3(Math.max(0, cantidad))
+            : round3(actual - cantidad);
+
+      // Condición optimista sobre la cantidad leída: dos movimientos
+      // simultáneos no deben pisarse. Si otra transacción ganó, se reintenta.
+      const { count } = await this.prisma.scoped.stocks_sucursal.updateMany({
+        where: {
           sucursal_id: sucursalId,
           insumo_id: insumo.id,
-          cantidad: 0,
-          stock_minimo: 0,
+          cantidad: actual,
         },
-        select: { cantidad: true, stock_minimo: true },
+        data: { cantidad: resultante, updated_at: new Date() },
       });
+      if (count > 0) {
+        aplicado = true;
+        break;
+      }
     }
 
-    const actual = Number(stockRow.cantidad);
-    const cantidad = round3(dto.cantidad);
-    const resultante =
-      dto.tipo === 'ENTRADA'
-        ? round3(actual + cantidad)
-        : dto.tipo === 'AJUSTE'
-          ? round3(Math.max(0, cantidad))
-          : round3(Math.max(0, actual - cantidad));
-
-    await this.prisma.scoped.stocks_sucursal.updateMany({
-      where: { sucursal_id: sucursalId, insumo_id: insumo.id },
-      data: { cantidad: resultante, updated_at: new Date() },
-    });
+    if (!aplicado) {
+      throw new ConflictException(
+        'El stock cambió mientras registrabas el movimiento. Vuelve a intentarlo.',
+      );
+    }
 
     const mov = await this.prisma.scoped.movimientos_inventario.create({
       data: {
@@ -610,16 +643,19 @@ export class InventoryService {
 
   private async resolveSucursalEscritura(solicitada?: string): Promise<string> {
     const scope = this.sucursalDelAlcance(solicitada);
-    if (scope) return scope;
-    const primera = await this.prisma.scoped.sucursales.findFirst({
-      where: { estado: 'ABIERTA' },
-      orderBy: [{ es_matriz: 'desc' }, { created_at: 'asc' }],
+    if (!scope) {
+      throw new BadRequestException(
+        'Indica sucursalId: tu usuario no está atado a una sucursal',
+      );
+    }
+    if (this.tenantContext.get()?.sucursalId) return scope;
+    // ADMIN_GLOBAL: la sucursal pedida debe ser de su empresa (RLS ya acota).
+    const sucursal = await this.prisma.scoped.sucursales.findFirst({
+      where: { id: scope, deleted_at: null },
       select: { id: true },
     });
-    if (!primera) {
-      throw new BadRequestException('No hay ninguna sucursal abierta para registrar inventario');
-    }
-    return primera.id;
+    if (!sucursal) throw new NotFoundException('Sucursal no encontrada');
+    return sucursal.id;
   }
 
   /** Rol con sucursal: solo la suya. Admin: la indicada o todas. */

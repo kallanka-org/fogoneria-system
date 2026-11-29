@@ -61,7 +61,7 @@ Detalle de flujo en [flujos](flujos.md) y contrato en [websockets](../../docs/we
 | `canCreateOrder` | mesero | Crear comanda desde el panel del mesero |
 | `canOpenAccount` | mesero, sucursal | Abrir cuenta de mesa |
 | `canCheckout` | admin, sucursal, cajero, mesero | Cobrar una cuenta |
-| `canAnnulAccount` | admin, sucursal, mesero | Anular cuenta con motivo |
+| `canAnnulAccount` | admin, sucursal | Anular cuenta con motivo |
 | `canOperateCash` | sucursal, cajero | Abrir/cerrar turno, movimientos |
 | `canManageReservations` | admin, sucursal | Crear/editar/cancelar reservas |
 | `canChangeTableStatus` | sucursal | Bloquear/liberar mesa (el dueño solo lee) |
@@ -78,12 +78,13 @@ Detalle de flujo en [flujos](flujos.md) y contrato en [websockets](../../docs/we
 | `tables` | `ADMIN_GLOBAL`, `GERENTE_SUCURSAL` | cualquier autenticado |
 | `reservations` | + `MESERO`, `CAJERO` | cualquier autenticado |
 | `orders` | crear: admin/sucursal/mesero/cajero; estado: + `COCINERO` | cualquier autenticado |
-| `cash`, `receipts` | `ADMIN_GLOBAL`, `GERENTE_SUCURSAL`, `CAJERO` | mismas roles |
+| `cash`, `receipts` | cobro/emisión: admin/sucursal/cajero/mesero; anulación: admin/sucursal | mismas roles |
 | `expenses` | alta/edición: admin/sucursal; pago: + cajero | admin/sucursal/cajero |
-| `inventory` (alertas) | `ADMIN_GLOBAL`, `GERENTE_SUCURSAL` | autenticado (stock/kardex) |
+| `inventory` (stock/kardex/recetas) | escritura: `ADMIN_GLOBAL`, `GERENTE_SUCURSAL` | autenticado (stock/kardex/recetas) |
 | `promotions` | escritura: `ADMIN_GLOBAL`, `GERENTE_SUCURSAL`; lectura de cupones: + `CAJERO` | autenticado |
-| `crm` | alta: + mesero/cajero; ajuste: admin/sucursal | autenticado |
-| `staff` (turnos/pozos) | `ADMIN_GLOBAL`, `GERENTE_SUCURSAL`; marcar asistencia: + `CAJERO` | autenticado |
+| `crm` | alta: + mesero/cajero; ajuste: admin/sucursal; público: `GET/POST /crm/public/:empresaId` con rate limit y consentimiento | autenticado |
+| `staff` (turnos/pozos/CRUD) | `ADMIN_GLOBAL`, `GERENTE_SUCURSAL`; asistencia: + `CAJERO`; tips por trabajador: + `CAJERO` | autenticado |
+| `tenant` | sucursales: `ADMIN_GLOBAL` | autenticado |
 | `bi` | — | `ADMIN_GLOBAL`, `GERENTE_SUCURSAL` |
 | `saas` | `SUPERADMIN` | `SUPERADMIN` |
 | `onboarding` | público (`@Public()`, rate limit 5/10 min) | — |
@@ -92,5 +93,5 @@ Detalle de flujo en [flujos](flujos.md) y contrato en [websockets](../../docs/we
 ## 6. Deuda conocida
 
 - `ANFITRION` y `BARMAN` no tienen flujo web: si se usan, definen rol y rutas.
-- La UI de `canCheckout`/`canAnnulAccount` permite más que la norma escrita en `apps/web/AGENTS.md` («sucursal y cajero cobran»); el servidor solo acepta el cobro por `POST /cash/charges` con roles de caja.
+- La UI y la API permiten al mesero cobrar y emitir comprobante; la anulación de cuentas/comprobantes queda en admin/sucursal (y sus propios pendientes en el mesero). No hay toggle de permisos en `localStorage`: si se quiere delegación por sucursal, debe persistirse en servidor.
 - Rate limit del onboarding y tickets WS viven en memoria: con más de una instancia hace falta Redis.

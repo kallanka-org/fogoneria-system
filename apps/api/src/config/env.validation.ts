@@ -15,6 +15,15 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     next.DATABASE_URL = DEV_DATABASE_URL;
   }
 
+  // El cliente de negocio debe usar el rol RLS; si falta, caería al dueño
+  // (BYPASSRLS) y las consultas BI sin empresa_id verían otros tenants.
+  if (isProduction && !next.DATABASE_URL_RLS) {
+    throw new Error('DATABASE_URL_RLS es obligatoria en producción');
+  }
+  if (isProduction && !next.DATABASE_URL_SAAS) {
+    throw new Error('DATABASE_URL_SAAS es obligatoria en producción');
+  }
+
   const jwtSecret = String(next.JWT_SECRET ?? '');
   if (!jwtSecret) {
     if (isProduction) throw new Error('JWT_SECRET es obligatoria en producción');

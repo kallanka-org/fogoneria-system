@@ -1,6 +1,6 @@
 # bi — especificación
 
-**Estado:** API real · **Última revisión:** 2026-11-19
+**Estado:** API real · **Última revisión:** 2026-11-29
 
 ## 1. Propósito
 
@@ -23,10 +23,12 @@ Dar al dueño/gerente la foto del negocio: P&L, serie diaria, ranking de platos 
 | `GET` | `/bi/pnl/daily` | mismos | Serie diaria |
 | `GET` | `/bi/top-dishes` | mismos | Ranking por unidades/ingresos (`limit`) |
 | `GET` | `/bi/sales-by-method` | mismos | Cobros por método |
+| `GET` | `/bi/insights` | mismos | Órdenes, ticket promedio, mermas, horas pico, categorías, canales, gastos por categoría y meseros |
 
 Reglas:
 - Rango **obligatorio** `desde`/`hasta`, ≤366 días; la sucursal sale del token (`ADMIN_GLOBAL` puede omitirla para el agregado).
 - Consulta las vistas con SQL crudo **dentro de la transacción del request**: son `security_invoker`; fuera devolverían 0 filas.
+- `insights` usa el mismo rango/sucursal y devuelve series para Recharts; la UI permite exportar a Excel (`.xlsx`) y CSV.
 - Venta = comandas `PAGADA`/`CERRADA`; margen = ventas − gastos pagados; **la propina no es ingreso**.
 - Comprobado se informa aparte (conciliación SUNAT), no es un error.
 
@@ -46,7 +48,7 @@ Reglas:
 
 ## 5. UI y rutas
 
-- `/app/analiticas` → `AnaliticasPage`: P&L, serie de 7 días, ranking y cobros por método.
+- `/app/analiticas` → `AnaliticasPage`: P&L, serie de 7 días, ranking, cobros por método, insights, filtros por fecha/sucursal, gráficos Recharts y exportación Excel/CSV.
 - `useBi` calcula el rango de 7 días con `@fogoneria/kernel`.
 - Sin sesión cae al demo del provider.
 
@@ -58,10 +60,10 @@ Reglas:
 
 | Suite | Archivo |
 |---|---|
-| Unit | `src/modules/mod_bi/bi.service.spec.ts` |
+| Unit | `src/modules/mod_bi/bi.service.spec.ts`, `bi.insights.spec.ts` |
 | e2e | `test/bi.e2e-spec.ts` |
 | DB | `test/db/bi.db-spec.ts` (aislamiento de vistas), `bi-endpoints.db-spec.ts` |
-| Web | `features/mod_bi/bi.test.ts` |
+| Web | `features/mod_bi/bi.test.ts`, `export-bi.test.ts`, `AnaliticasPage.rtl.test.tsx` |
 
 ## 7. Deuda conocida
 
@@ -69,7 +71,7 @@ Reglas:
 
 - Metadata (2026-11-21): `features/mod_bi/module.ts` describe la entrada de nav del registry generado; no cambia el estado.
 
-- **Actualización (2026-11-28)**: agregado `GET /bi/insights` (órdenes, ticket promedio, mermas, horas pico, categorías, canales, gastos por categoría y meseros), margen estimado por plato en `GET /bi/top-dishes`, filtros por rango de fechas y sucursal, gráficos Recharts multi-serie y exportación a Excel (`.xlsx`) y CSV.
+- **Actualización (2026-11-29)**: agregado `GET /bi/insights`, margen estimado por plato, filtros por rango/sucursal, gráficos multi-serie y exportación Excel/CSV.
 - Añadir `pagado_at` permitiría imputar por fecha de cobro (hoy usa `created_at`).
 - Bajo RLS el planificador no ve `pg_statistic`: siempre acotar por fecha (deuda de AYCDS-22).
 
@@ -82,4 +84,4 @@ Reglas:
 ## 9. Próximos pasos
 
 1. `pagado_at` para imputar la venta al día de cobro.
-2. Exportación CSV y filtros por rango en la UI.
+2. Evaluar exportación server-side si el volumen crece.

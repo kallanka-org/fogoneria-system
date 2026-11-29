@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Flame, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, TextInput } from "@/components/ui/fields";
-import { Badge } from "@/components/ui/Badge";
 
 type ClubInfo = {
   empresaId: string;
@@ -15,15 +14,7 @@ type ClubInfo = {
 };
 
 type JoinResult = {
-  alreadyRegistered: boolean;
-  cliente: {
-    id: string;
-    nombre: string;
-    telefono: string;
-    segmento: string;
-    puntos: number;
-    visitas: number;
-  };
+  registrado: boolean;
 };
 
 /** Vista pública móvil para auto-afiliación de comensales mediante QR de mesa. */
@@ -35,6 +26,7 @@ export function ClubJoinClient({ empresaId }: { empresaId: string }) {
   const [telefono, setTelefono] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [acepta, setAcepta] = useState(false);
   const [result, setResult] = useState<JoinResult | null>(null);
 
   useEffect(() => {
@@ -65,8 +57,13 @@ export function ClubJoinClient({ empresaId }: { empresaId: string }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombre.trim() || !telefono.trim()) {
+    const telefonoLimpio = telefono.replace(/\D/g, "");
+    if (!nombre.trim() || !telefonoLimpio) {
       setSubmitError("Ingresa tu nombre y número de celular.");
+      return;
+    }
+    if (!acepta) {
+      setSubmitError("Debes aceptar la política de privacidad para unirte al club.");
       return;
     }
     setSubmitting(true);
@@ -75,7 +72,11 @@ export function ClubJoinClient({ empresaId }: { empresaId: string }) {
       const res = await fetch(`/api/public/club/${encodeURIComponent(empresaId)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ nombre: nombre.trim(), telefono: telefono.trim() }),
+        body: JSON.stringify({
+          nombre: nombre.trim(),
+          telefono: telefonoLimpio,
+          aceptaPrivacidad: true,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as JoinResult & { message?: string };
       if (!res.ok) {
@@ -144,13 +145,30 @@ export function ClubJoinClient({ empresaId }: { empresaId: string }) {
               />
             </Field>
 
+            <label className="flex items-start gap-2 text-xs text-ink-600">
+              <input
+                type="checkbox"
+                checked={acepta}
+                onChange={(e) => setAcepta(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                Acepto que {info?.nombre ?? "el restaurante"} trate mi nombre y celular
+                para gestionar el club de fidelización, según la{" "}
+                <a href="/privacidad" className="underline text-ink-900">
+                  política de privacidad
+                </a>
+                .
+              </span>
+            </label>
+
             {submitError && (
               <p className="text-sm text-danger text-center" role="alert">
                 {submitError}
               </p>
             )}
 
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <Button type="submit" className="w-full" disabled={submitting || !acepta}>
               {submitting ? "Afiliando…" : "Unirme al Club"}
             </Button>
           </form>
@@ -162,44 +180,19 @@ export function ClubJoinClient({ empresaId }: { empresaId: string }) {
               <CheckCircle2 size={26} />
             </div>
             <div>
-              <h2 className="text-lg font-medium text-ink-900">
-                {result.alreadyRegistered
-                  ? `¡Hola de nuevo, ${result.cliente.nombre}!`
-                  : `¡Bienvenido, ${result.cliente.nombre}!`}
-              </h2>
+              <h2 className="text-lg font-medium text-ink-900">¡Listo!</h2>
               <p className="text-sm text-ink-600 mt-1">
-                {result.alreadyRegistered
-                  ? "Tu celular ya está afiliado en nuestro club."
-                  : "Ya eres parte de nuestro club de clientes."}
+                Tu número quedó afiliado al club de {info?.nombre ?? "Fogonería"}.
+                Indícalo al pagar para sumar puntos.
               </p>
-            </div>
-
-            <div className="rounded-xl bg-canvas border border-ink-900/10 p-4 flex items-center justify-around">
-              <div>
-                <p className="text-xs text-ink-400 uppercase">Puntos</p>
-                <p className="text-display font-medium text-ink-900 tnum">
-                  {result.cliente.puntos}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-ink-400 uppercase">Nivel</p>
-                <div className="mt-1">
-                  <Badge tone="success" dot>
-                    {result.cliente.segmento}
-                  </Badge>
-                </div>
-              </div>
-              <div>
-                <p className="text-xs text-ink-400 uppercase">Visitas</p>
-                <p className="text-display font-medium text-ink-900 tnum">
-                  {result.cliente.visitas}
-                </p>
-              </div>
+              <p className="text-xs text-ink-400 mt-2">
+                Si ya eras cliente, tus puntos y visitas se mantienen. Pide el detalle en caja.
+              </p>
             </div>
 
             <p className="text-xs text-ink-400 flex items-center justify-center gap-1.5">
               <Sparkles size={14} className="text-primary shrink-0" />
-              Indica tu celular <strong className="text-ink-900">{result.cliente.telefono}</strong> al pagar para sumar puntos.
+              Sin contraseñas ni datos de tarjeta en el formulario.
             </p>
           </div>
         )}

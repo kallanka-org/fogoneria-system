@@ -50,9 +50,6 @@ vi.mock('@/components/dashboard/providers/workspace-actions', () => ({
 vi.mock('@/components/dashboard/hooks/use-accounts-scope', () => ({
   useAccountsScope: () => [],
 }));
-vi.mock('@/lib/waiter-permissions', () => ({
-  useWaiterPermissions: () => ({ permissions: { canCheckout: true, canAnnul: true } }),
-}));
 vi.mock('./mozo/AccountPanel', () => ({
   AccountPanel: ({ onBack }: { onBack: () => void }) => (
     <button type="button" onClick={onBack}>

@@ -44,6 +44,7 @@ type StockRow = {
   min: number;
   state: Ingredient["state"];
   sucursal?: string;
+  sucursalId?: string;
 };
 
 /**
@@ -164,6 +165,7 @@ export function InventoryPage({ onlyCritical = false }: { onlyCritical?: boolean
         min: item.stockMinimo,
         state: apiEstadoLabel(item.estado),
         sucursal: branchNameOf(item.sucursalId),
+        sucursalId: item.sucursalId,
       }));
     }
     return ingredients.map((i) => ({
@@ -251,7 +253,11 @@ export function InventoryPage({ onlyCritical = false }: { onlyCritical?: boolean
         tipo: movTipo,
         cantidad: Math.abs(numericQty),
         motivo: reason.trim() || (movTipo === "ENTRADA" ? "Ingreso de mercadería" : "Ajuste manual"),
-        ...(sucursalQuery ? { sucursalId: sucursalQuery } : {}),
+        ...(adjusting.sucursalId
+          ? { sucursalId: adjusting.sucursalId }
+          : sucursalQuery
+            ? { sucursalId: sucursalQuery }
+            : {}),
       });
       notify("Stock actualizado", `${adjusting.name} · ${movTipo.toLowerCase()} registrada en Kardex.`);
       setAdjusting(null);
@@ -270,6 +276,13 @@ export function InventoryPage({ onlyCritical = false }: { onlyCritical?: boolean
 
   const createItem = async () => {
     if (!itemForm.nombre.trim() || !itemForm.unidad.trim()) return;
+    if (hasSession && !sucursalQuery) {
+      notify(
+        "Selecciona una sucursal",
+        "El alta de insumos necesita una sucursal concreta, no la vista consolidada.",
+      );
+      return;
+    }
     setBusy(true);
     try {
       await inventarioApi.crearInsumo({

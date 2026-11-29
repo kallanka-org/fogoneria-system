@@ -116,7 +116,7 @@ export class ReservationsService {
       include: { mesas: { select: { id: true, numero: true, zona: true } } },
     });
 
-    await this.setTableState(mesa.id, 'RESERVADA');
+    await this.setTableStateIfToday(mesa.id, 'RESERVADA', fecha);
     return reserva;
   }
 
@@ -164,7 +164,7 @@ export class ReservationsService {
 
     if (mesa.id !== reserva.mesa_id) {
       await this.releaseTable(reserva.mesa_id, id);
-      await this.setTableState(mesa.id, 'RESERVADA');
+      await this.setTableStateIfToday(mesa.id, 'RESERVADA', fecha);
     }
     return actualizada;
   }
@@ -185,7 +185,7 @@ export class ReservationsService {
           'La mesa está ocupada: no se puede confirmar la reserva',
         );
       }
-      await this.setTableState(mesa.id, 'RESERVADA');
+      await this.setTableStateIfToday(mesa.id, 'RESERVADA', reserva.fecha_hora);
     }
     if (estado === 'EJECUTADA') {
       await this.setTableState(reserva.mesa_id, 'OCUPADA');
@@ -223,6 +223,26 @@ export class ReservationsService {
       where: { id: mesaId, estado: 'RESERVADA' },
       data: { estado: 'LIBRE' },
     });
+  }
+
+  private async setTableStateIfToday(
+    mesaId: string,
+    estado: 'RESERVADA',
+    fecha: Date,
+  ) {
+    if (this.esHoyLima(fecha)) {
+      await this.setTableState(mesaId, estado);
+    }
+  }
+
+  private esHoyLima(fecha: Date): boolean {
+    const formato = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Lima',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    return formato.format(fecha) === formato.format(new Date());
   }
 
   private async setTableState(

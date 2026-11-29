@@ -30,25 +30,29 @@ describe('ClubJoinClient', () => {
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          alreadyRegistered: false,
-          cliente: { id: 'c1', nombre: 'Ana', telefono: '999888777', segmento: 'NUEVO', puntos: 0, visitas: 0 },
-        }),
+        json: async () => ({ registrado: true }),
       });
 
     render(<ClubJoinClient empresaId="e1" />);
     await waitFor(() => expect(screen.getByText('La Fogonería')).toBeTruthy());
 
-    // Envío vacío -> error de validación
     const submitBtn = screen.getByRole('button', { name: /unirme|afiliarme|registrar/i });
+    expect(submitBtn.hasAttribute('disabled')).toBe(true);
+
+    // Sin consentimiento no se puede enviar.
+    fireEvent.click(submitBtn);
+    expect(fetchMock).toHaveBeenCalledTimes(1); // solo el GET inicial
+
+    // Acepta privacidad y prueba validación de campos vacíos.
+    fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(submitBtn);
     await waitFor(() => expect(screen.getByText(/Ingresa tu nombre/i)).toBeTruthy());
 
-    // Registro exitoso
+    // Registro exitoso (sin PII en la respuesta).
     fireEvent.change(screen.getByLabelText(/Nombre completo/i), { target: { value: 'Ana' } });
     fireEvent.change(screen.getByLabelText(/Celular \/ WhatsApp/i), { target: { value: '999888777' } });
     fireEvent.click(submitBtn);
-    await waitFor(() => expect(screen.getByText(/Ana/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Tu número quedó afiliado/i)).toBeTruthy());
   });
 
   it('muestra error cuando el club no existe', async () => {

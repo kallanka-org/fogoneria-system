@@ -45,4 +45,23 @@ describe('api/public/club/[empresaId] route', () => {
     );
     expect(resPostErr.status).toBe(502);
   });
+
+  it('limita los POST públicos por IP', async () => {
+    fetchMock.mockResolvedValue({
+      status: 201,
+      text: async () => JSON.stringify({ registrado: true }),
+      headers: new Headers({ 'content-type': 'application/json' }),
+    });
+    const req = {
+      headers: new Headers({ 'x-forwarded-for': '203.0.113.99' }),
+      text: async () => '{"nombre":"Ana","telefono":"999111222","aceptaPrivacidad":true}',
+    } as unknown as NextRequest;
+
+    for (let i = 0; i < 10; i += 1) {
+      const res = await POST(req, { params: Promise.resolve({ empresaId: 'e1' }) });
+      expect(res.status).toBe(201);
+    }
+    const blocked = await POST(req, { params: Promise.resolve({ empresaId: 'e1' }) });
+    expect(blocked.status).toBe(429);
+  });
 });

@@ -209,10 +209,16 @@ describe('AccountPanel', () => {
   });
 
   it('anula la cuenta tras confirmar', () => {
-    render(<AccountPanel account={cuenta as never} onBack={() => {}} />);
-    fireEvent.click(screen.getByText('Anular cuenta'));
-    fireEvent.click(screen.getByText('Sí, anular cuenta'));
-    expect(estado.annulAccount).toHaveBeenCalledWith('acc-1', expect.any(String));
+    const original = estado.currentUser;
+    estado.currentUser = { ...original, role: 'sucursal' };
+    try {
+      render(<AccountPanel account={cuenta as never} onBack={() => {}} />);
+      fireEvent.click(screen.getByText('Anular cuenta'));
+      fireEvent.click(screen.getByText('Sí, anular cuenta'));
+      expect(estado.annulAccount).toHaveBeenCalledWith('acc-1', expect.any(String));
+    } finally {
+      estado.currentUser = original;
+    }
   });
 });
 

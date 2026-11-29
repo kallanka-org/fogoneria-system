@@ -83,7 +83,10 @@ function triggerDownload(blob: Blob, filename: string): void {
 }
 
 function csvCell(value: string | number): string {
-  return `"${String(value).replace(/"/g, '""')}"`;
+  const text = String(value);
+  // Neutraliza fórmulas de hoja de cálculo (CSV injection) sin cambiar el dato visible.
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 /**

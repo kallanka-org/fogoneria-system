@@ -91,6 +91,7 @@ export function ComprobantesPage() {
   const [statusFilter, setStatusFilter] = useState<"" | "vigente" | "anulada">("");
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [emitting, setEmitting] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -205,9 +206,10 @@ export function ComprobantesPage() {
   };
 
   const emit = async () => {
-    if (!canEmit) return;
-
-    if (hasSession) {
+    if (!canEmit || emitting) return;
+    setEmitting(true);
+    try {
+      if (hasSession) {
       try {
         const { comprobante } = await comprobantesApi.emitir({
           ordenId,
@@ -274,6 +276,9 @@ export function ComprobantesPage() {
       docType: "",
       docNumber: "",
     });
+    } finally {
+      setEmitting(false);
+    }
   };
 
   const annul = async () => {
@@ -859,8 +864,8 @@ export function ComprobantesPage() {
               <Button variant="ghost" onClick={() => setModalOpen(false)}>
                 Cancelar
               </Button>
-              <Button disabled={!canEmit} onClick={emit}>
-                Emitir
+              <Button disabled={!canEmit || emitting} onClick={emit}>
+                {emitting ? "Emitiendo." : "Emitir"}
               </Button>
             </>
           }

@@ -24,12 +24,10 @@ import {
   canMarkEntregado,
   canOpenAccount,
 } from "@/lib/permissions";
-import { useWaiterPermissions } from "@/lib/waiter-permissions";
 
 /** Panel del mesero: cuentas por mesa (POS) y estados de sus comandas. */
 export function MozoView() {
   const { currentUser } = useSession();
-  const { permissions: waiterPerms } = useWaiterPermissions(currentUser?.empresaId);
   const accounts = useAccountsScope();
   const { openAccount, advanceOrder } = useWorkspaceActions();
   const {
@@ -185,7 +183,7 @@ export function MozoView() {
   };
 
   const anular = (order: Order) => {
-    if (!canAnularPendiente(role, order, me, waiterPerms)) return;
+    if (!canAnularPendiente(role, order, me)) return;
     setPendingAnular(null);
     void advanceOrder(order, "anulado").then((ok) => {
       if (ok) notify("Comanda anulada", `${order.id} · ${order.customer}`);
@@ -356,7 +354,7 @@ export function MozoView() {
                 })}
               </ul>
               <p className="text-sm font-medium text-ink-900 tnum mt-2">Total {fmtMoney(o.amount)}</p>
-              {o.status === "pendiente" && canAnularPendiente(role, o, me, waiterPerms) && (
+              {o.status === "pendiente" && canAnularPendiente(role, o, me) && (
                 <button
                   type="button"
                   onClick={() => setPendingAnular(o)}

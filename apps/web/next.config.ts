@@ -24,6 +24,11 @@ const nextConfig: NextConfig = {
         destination: "https://fogoneria-landing.vercel.app/terminos/",
         permanent: true,
       },
+      {
+        source: "/privacidad",
+        destination: "https://fogoneria-landing.vercel.app/privacidad/",
+        permanent: true,
+      },
     ];
   },
 };

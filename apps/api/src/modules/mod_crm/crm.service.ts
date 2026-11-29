@@ -15,6 +15,7 @@ import {
 import type {
   AdjustPointsDto,
   CreateCustomerDto,
+  JoinPublicClubDto,
   ListCustomersQueryDto,
   ListPointsQueryDto,
   UpdateCustomerDto,
@@ -516,8 +517,18 @@ export class CrmService extends TenantScopedService {
     };
   }
 
-  /** Auto-afiliación idempotente de un comensal desde el QR público de mesa. */
-  async joinPublicClub(empresaId: string, dto: CreateCustomerDto) {
+  /**
+   * Auto-afiliación idempotente de un comensal desde el QR público de mesa.
+   *
+   * No devuelve datos del cliente ni distingue si el teléfono ya existía: la
+   * respuesta es idéntica para evitar enumeración de clientes. El consentimiento
+   * queda en auditoría sin nombre ni teléfono.
+   */
+  async joinPublicClub(empresaId: string, dto: JoinPublicClubDto) {
+    if (!dto.aceptaPrivacidad) {
+      throw new BadRequestException('Debes aceptar la política de privacidad');
+    }
+
     const empresa = await this.prisma.raw.empresas.findFirst({
       where: {
         id: empresaId,
@@ -533,17 +544,18 @@ export class CrmService extends TenantScopedService {
     const telefono = dto.telefono.trim();
     const existing = await this.prisma.raw.clientes.findFirst({
       where: { empresa_id: empresa.id, telefono, deleted_at: null },
-      select: {
-        id: true,
-        nombre: true,
-        telefono: true,
-        segmento: true,
-        puntos: true,
-        visitas: true,
-      },
+      select: { id: true },
     });
+
     if (existing) {
-      return { alreadyRegistered: true, cliente: existing };
+      await this.audit.record({
+        empresaId: empresa.id,
+        accion: 'cliente.afiliacion_publica',
+        entidad: 'clientes',
+        entidadId: existing.id,
+        detalle: { yaExistia: true, aceptaPrivacidad: true },
+      });
+      return { registrado: true };
     }
 
     const created = await this.prisma.raw.clientes.create({
@@ -555,15 +567,17 @@ export class CrmService extends TenantScopedService {
         visitas: 0,
         puntos: 0,
       },
-      select: {
-        id: true,
-        nombre: true,
-        telefono: true,
-        segmento: true,
-        puntos: true,
-        visitas: true,
-      },
+      select: { id: true },
     });
-    return { alreadyRegistered: false, cliente: created };
+
+    await this.audit.record({
+      empresaId: empresa.id,
+      accion: 'cliente.afiliacion_publica',
+      entidad: 'clientes',
+      entidadId: created.id,
+      detalle: { yaExistia: false, aceptaPrivacidad: true },
+    });
+
+    return { registrado: true };
   }
 }

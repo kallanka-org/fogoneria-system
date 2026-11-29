@@ -36,7 +36,7 @@ function buildPrisma() {
         create: vi.fn(),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      ordenes: { aggregate: vi.fn().mockResolvedValue({ _sum: { propina: '0' } }) },
+      movimientos_caja: { aggregate: vi.fn().mockResolvedValue({ _sum: { monto: '0' } }) },
       sucursales: { findFirst: vi.fn() },
     },
   };
@@ -67,7 +67,7 @@ describe('StaffService (AYCDS-33)', () => {
     prisma.scoped.turnos_plan.findMany.mockResolvedValue([]);
     prisma.scoped.asistencias.findMany.mockResolvedValue([]);
     prisma.scoped.pozos_propinas.findMany.mockResolvedValue([]);
-    prisma.scoped.ordenes.aggregate.mockResolvedValue({ _sum: { propina: '0' } });
+    prisma.scoped.movimientos_caja.aggregate.mockResolvedValue({ _sum: { monto: '0' } });
   });
 
   describe('turnos', () => {
@@ -162,7 +162,7 @@ describe('StaffService (AYCDS-33)', () => {
 
   describe('propinas', () => {
     it('reparte el pozo entre los presentes', async () => {
-      prisma.scoped.ordenes.aggregate.mockResolvedValue({ _sum: { propina: '100.00' } });
+      prisma.scoped.movimientos_caja.aggregate.mockResolvedValue({ _sum: { monto: '100.00' } });
       prisma.scoped.asistencias.findMany.mockResolvedValue([
         { empleado_id: 'e-a', estado: 'PRESENTE' },
         { empleado_id: 'e-b', estado: 'TARDANZA' },
@@ -202,7 +202,7 @@ describe('StaffService (AYCDS-33)', () => {
     });
 
     it('rechaza si no hay personal presente (400)', async () => {
-      prisma.scoped.ordenes.aggregate.mockResolvedValue({ _sum: { propina: '80.00' } });
+      prisma.scoped.movimientos_caja.aggregate.mockResolvedValue({ _sum: { monto: '80.00' } });
       prisma.scoped.asistencias.findMany.mockResolvedValue([
         { empleado_id: 'e-a', estado: 'FALTA' },
       ]);

@@ -92,16 +92,24 @@ describe('InventoryService escritura (items, movimientos, recetas) y DTOs', () =
       costo_promedio: '10',
     });
 
-    const res = await service.createItem({ nombre: 'Ají', unidad: 'kg', stockInicial: 5, stockMinimo: 2 });
+    const res = await service.createItem({
+      nombre: 'Ají',
+      unidad: 'kg',
+      stockInicial: 5,
+      stockMinimo: 2,
+      sucursalId: 's1',
+    });
     expect(res.cantidad).toBe(5);
     expect(prisma.scoped.movimientos_inventario.create).toHaveBeenCalledOnce();
 
     prisma.scoped.insumos.create.mockRejectedValueOnce({ code: 'P2002' });
-    await expect(service.createItem({ nombre: 'Ají', unidad: 'kg' })).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.createItem({ nombre: 'Ají', unidad: 'kg', sucursalId: 's1' }),
+    ).rejects.toBeInstanceOf(ConflictException);
     prisma.scoped.insumos.create.mockRejectedValueOnce(new Error('db err'));
-    await expect(service.createItem({ nombre: 'Ají', unidad: 'kg' })).rejects.toThrow('db err');
+    await expect(
+      service.createItem({ nombre: 'Ají', unidad: 'kg', sucursalId: 's1' }),
+    ).rejects.toThrow('db err');
 
     // Sin sucursal abierta
     prisma.scoped.sucursales.findFirst.mockResolvedValueOnce(null);
@@ -160,6 +168,16 @@ describe('InventoryService escritura (items, movimientos, recetas) y DTOs', () =
       motivo: 'Merma',
     });
     expect(merma.stockResultante).toBe(7);
+
+    prisma.scoped.stocks_sucursal.findFirst.mockResolvedValueOnce({ cantidad: '2' });
+    await expect(
+      service.createManualMovement({
+        insumoId: 'i1',
+        tipo: 'SALIDA',
+        cantidad: 5,
+        motivo: 'Sin stock',
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('listRecipes y saveRecipe guardan escandallo y calculan costoReal', async () => {

@@ -43,9 +43,6 @@ vi.mock('@/components/dashboard/providers/workspace-actions', () => ({
     annulAccount,
   }),
 }));
-vi.mock('@/lib/waiter-permissions', () => ({
-  useWaiterPermissions: () => ({ permissions: { canCheckout: true, canAnnul: true } }),
-}));
 
 import { AccountPanel } from './AccountPanel';
 

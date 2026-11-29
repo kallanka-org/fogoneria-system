@@ -37,7 +37,7 @@ function buildPrisma() {
         create: vi.fn(),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      ordenes: { aggregate: vi.fn().mockResolvedValue({ _sum: { propina: '0' } }) },
+      movimientos_caja: { aggregate: vi.fn().mockResolvedValue({ _sum: { monto: '0' } }) },
       sucursales: { findFirst: vi.fn() },
     },
   };
@@ -174,12 +174,12 @@ describe('StaffService (ramas restantes)', () => {
     );
 
     prisma.scoped.pozos_propinas.findFirst.mockResolvedValue(null);
-    prisma.scoped.ordenes.aggregate.mockResolvedValue({ _sum: { propina: '0' } });
+    prisma.scoped.movimientos_caja.aggregate.mockResolvedValue({ _sum: { monto: '0' } });
     await expect(buildService().calculateTips({} as never)).rejects.toBeInstanceOf(
       BadRequestException,
     );
 
-    prisma.scoped.ordenes.aggregate.mockResolvedValue({ _sum: { propina: '100' } });
+    prisma.scoped.movimientos_caja.aggregate.mockResolvedValue({ _sum: { monto: '100' } });
     prisma.scoped.asistencias.findMany.mockResolvedValue([]);
     await expect(buildService().calculateTips({} as never)).rejects.toBeInstanceOf(
       BadRequestException,

@@ -2,9 +2,9 @@
 
 > Registro técnico cronológico basado exclusivamente en los commits y diffs del repositorio Git.
 >
-> - **Repositorio:** `proyecto-fogoneria/fogoneria-system`
+> - **Repositorio:** `kallanka-org/fogoneria-system`
 > - **Rama documentada:** `development`
-> - **Último commit revisado:** `ce8493c` (2026-11-11)
+> - **Corte histórico:** `ce8493c` (2026-11-11); para el estado actual ver [SESION](SESION.md) y [specs](../specs/README.md)
 > - **Generado:** 2026-11-22
 > - **Alcance:** 200 commits, del 2026-08-10 al 2026-11-11.
 

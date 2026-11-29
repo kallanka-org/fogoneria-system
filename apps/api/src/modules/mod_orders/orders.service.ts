@@ -513,16 +513,37 @@ export class OrdersService extends TenantScopedService {
     const allOpcionIds = [
       ...new Set(items.flatMap((item) => item.opcionIds ?? [])),
     ];
+    const gruposPorPlato = new Map<string, Set<string>>();
+    if (allOpcionIds.length > 0 && platoIds.length > 0) {
+      const filas = await this.prisma.scoped.platos_grupos_modificadores.findMany({
+        where: {
+          plato_id: { in: platoIds },
+          grupos_modificadores: { activo: true, deleted_at: null },
+        },
+        select: { plato_id: true, grupo_id: true },
+      });
+      for (const fila of filas) {
+        const set = gruposPorPlato.get(fila.plato_id) ?? new Set<string>();
+        set.add(fila.grupo_id);
+        gruposPorPlato.set(fila.plato_id, set);
+      }
+    }
     const opciones =
       allOpcionIds.length > 0
         ? await this.prisma.scoped.opciones_modificadores.findMany({
-            where: { id: { in: allOpcionIds } },
-            select: { id: true, precio_extra: true },
+            where: {
+              id: { in: allOpcionIds },
+              grupos_modificadores: { activo: true, deleted_at: null },
+            },
+            select: { id: true, precio_extra: true, grupo_id: true },
           })
         : [];
     const opcionPorId = new Map(opciones.map((op) => [op.id, op]));
 
     const priced = items.map((item) => {
+      if (item.tipo === 'COMBO' && (item.opcionIds?.length ?? 0) > 0) {
+        throw new BadRequestException('Los combos no admiten modificadores');
+      }
       const uniqueOpciones = [...new Set(item.opcionIds ?? [])].map((opId) => {
         const found = opcionPorId.get(opId);
         if (!found) {
@@ -550,6 +571,15 @@ export class OrdersService extends TenantScopedService {
         if (!plato) throw new NotFoundException('Plato no encontrado');
         if (!plato.activo) {
           throw new BadRequestException(`El plato ${plato.nombre} está inactivo`);
+        }
+
+        const gruposPermitidos = gruposPorPlato.get(plato.id);
+        for (const opcion of uniqueOpciones) {
+          if (!gruposPermitidos?.has(opcion.grupo_id)) {
+            throw new BadRequestException(
+              `La opción de modificador no corresponde al plato ${plato.nombre}`,
+            );
+          }
         }
 
         const precio = precioPorPlato.get(plato.id);

@@ -1,6 +1,8 @@
 # Matriz de trazabilidad
 
-**Última revisión:** 2026-11-20. Fuente: `docs/TAREAS-SEMANAS-*.md`, `docs/PLAN-MODULOS-Y-PROPIEDAD.md`, `docs/SESION.md`, `docs/decisiones.md`, `gh pr list --state merged` y `git log`.
+**Última revisión:** 2026-11-29. Fuente: `docs/TAREAS-SEMANAS-*.md`, `docs/PLAN-MODULOS-Y-PROPIEDAD.md`, `docs/SESION.md`, `docs/decisiones.md`, `gh pr list --state merged` y `git log`.
+
+> **2026-11-29:** PR #148 (mejoras operativas, inventario, personal y BI) actualizó 16 specs de módulo; ver `specs/modulos/mod_{cash,receipts,orders,inventory,staff,bi,crm,tenant}.md` y `docs/decisiones.md` para las decisiones de club público, cobro del mesero, modificadores con recargo y seed maestro-only.
 
 > **Cómo leerla:** el estado refleja el **código mergeado**, no siempre el tablero Jira. Donde Jira va por detrás se indica en la columna Estado. `Pendiente` = sin PR merged.
 

@@ -116,6 +116,7 @@ export class StaffController {
   }
 
   @Get('tips/by-worker')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL', 'CAJERO')
   @ApiOperation({ summary: 'Propinas cobradas del día desglosadas por trabajador' })
   tipsByWorker(@Query() query: ListDayQueryDto) {
     return this.staffService.tipsByWorker(query);

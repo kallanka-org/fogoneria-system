@@ -56,7 +56,7 @@ export class OrderItemDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(20)
-  @IsUUID('4', { each: true })
+  @IsUUID(undefined, { each: true })
   opcionIds?: string[];
 }
 

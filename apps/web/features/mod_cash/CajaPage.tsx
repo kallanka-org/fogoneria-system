@@ -29,7 +29,6 @@ import {
 } from "@/lib/domain";
 import { canOperateCash } from "@/lib/permissions";
 import { listOrders, type ApiOrder } from "@/lib/orders-api";
-import { useOrdersRealtime } from "@/lib/orders-realtime";
 import {
   cajaApi,
   metodoFromUi,
@@ -182,10 +181,6 @@ export function CajaPage() {
       clearTimeout(timer);
     };
   }, [hasSession, refreshCash]);
-
-  useOrdersRealtime(hasSession, () => {
-    void refreshCash();
-  });
 
   // --- view models (API o demo) ---
   const turno: TurnoVM | null = hasSession

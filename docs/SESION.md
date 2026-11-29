@@ -1,5 +1,12 @@
 # SESION — estado entre sesiones
 
+## 2026-11-29 — Revisión del PR #148 (mejoras operativas, inventario, personal y BI)
+
+- **Objetivo:** revisar el PR de Sebastian contra AGENTS, specs, docs y buenas prácticas, y corregir lo faltante.
+- **Hecho:** se corrigieron PII/consentimiento/rate limit del club público, concurrencia y validación de sucursal en inventario, validación de modificadores, propinas por fecha de cobro, `@Roles` de tips, dependencia de comprobantes y guard de doble emisión, CSV injection, teléfono del QR, `/privacidad`, y se retiró el permiso de mesero en `localStorage`. Specs de inventory/staff/bi/crm/cash/receipts/orders/tenant y docs de arquitectura/decisiones/AGENTS actualizados.
+- **Verificado:** `check-types` web/API, tests focalizados de CRM/inventario/personal/órdenes y permisos en verde local. El CI completo queda a cargo del push del PR.
+- **Pendiente:** el PR sigue siendo multi-módulo (170 archivos); revisar BI/RLS, seed maestro-only en bases existentes, idempotencia de cobros y reservas futuras antes de mergear.
+
 ## 2026-11-28 — Términos y condiciones fuera del portal
 
 - **Pedido:** el portal es interno; el cliente conoce las condiciones al contratar, así que login/recuperación ya no enlazan términos.

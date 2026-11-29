@@ -22,6 +22,8 @@ export function LoyaltyPage() {
   const [umbralFrecuente, setUmbralFrecuente] = useState(5);
   const [umbralVip, setUmbralVip] = useState(15);
   const [saving, setSaving] = useState(false);
+  const [configLoaded, setConfigLoaded] = useState(!hasSession);
+  const [configError, setConfigError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hasSession) return;
@@ -34,9 +36,13 @@ export function LoyaltyPage() {
         setCaducidadMeses(cfg.caducidadMeses);
         setUmbralFrecuente(cfg.umbralFrecuente);
         setUmbralVip(cfg.umbralVip);
+        setConfigLoaded(true);
       })
-      .catch(() => {
-        // Conserva valores por defecto si la API falla
+      .catch((err: unknown) => {
+        if (ctrl.signal.aborted) return;
+        setConfigError(
+          err instanceof Error ? err.message : "No se pudo cargar la regla actual.",
+        );
       });
     return () => ctrl.abort();
   }, [hasSession]);
@@ -45,6 +51,7 @@ export function LoyaltyPage() {
   const redeemed = coupons.reduce((s, x) => s + x.used, 0);
 
   const saveConfig = async () => {
+    if (!configLoaded && hasSession) return;
     if (!hasSession) {
       notify("Regla actualizada", `1 sol = ${puntosPorMoneda} punto(s).`);
       return;
@@ -124,10 +131,15 @@ export function LoyaltyPage() {
         </div>
 
         <div className="flex justify-end">
-          <Button disabled={saving} onClick={() => void saveConfig()}>
+          <Button disabled={saving || (hasSession && !configLoaded)} onClick={() => void saveConfig()}>
             {saving ? "Guardando…" : "Guardar regla"}
           </Button>
         </div>
+        {configError && (
+          <p className="text-xs text-danger text-right mt-2" role="alert">
+            {configError}
+          </p>
+        )}
       </Card>
     </div>
   );

@@ -25,7 +25,7 @@ Abrir y cerrar el turno de caja por sucursal, registrar ingresos/egresos y **cob
 | `PATCH` | `/cash/shifts/:id/close` | mismos | Cierra con arqueo (contado, diferencia, observaciones) |
 | `GET` | `/cash/movements` | mismos | Movimientos por turno/tipo |
 | `POST` | `/cash/movements` | mismos | Ingreso/egreso manual |
-| `POST` | `/cash/charges` | mismos | Cobra comanda con pagos parciales y propina |
+| `POST` | `/cash/charges` | admin, sucursal, cajero, mesero | Cobra comanda con pagos parciales y propina |
 
 Reglas:
 - **Una sola caja abierta por sucursal**: índice único parcial `uq_turnos_abierto_sucursal`; el servicio da 409 amable.
@@ -33,7 +33,9 @@ Reglas:
 - `movimientos_caja` solo acepta inserts en turnos `ABIERTO`; es append-only.
 - El cobro entra por `ORDERS_PORT.markPaid` (`useExisting: OrdersService`) en la misma transacción.
 - `PAGADA` no se escribe desde `PATCH /orders/:id/status` (400).
-- La propina se guarda en `ordenes.propina` y como ingreso con concepto `Propina …`.
+- La propina se guarda en `ordenes.propina` y como ingreso con concepto `Propina … · <mesero>`.
+- `GET /cash/shifts/current` devuelve `propinasPorMesero` (agrupadas por `ordenes.mesero_id`) para pagar al equipo.
+- El mesero puede cobrar (política del PR); la anulación de cuentas queda en sucursal/admin. El `netoDe` de una orden excluye los movimientos de propina.
 
 ## 4. Datos
 

@@ -26,6 +26,7 @@ model comprobantes {
   sucursales                                  sucursales         @relation(fields: [sucursal_id], references: [id], onDelete: Cascade, map: "fk_comp_sucursal")
 
   @@unique([empresa_id, serie_numero], map: "uq_comp_empresa_serie")
+  @@unique([orden_id], map: "uq_comprobantes_orden")
   @@index([empresa_id], map: "idx_comp_empresa")
   @@index([orden_id], map: "idx_comp_orden")
   @@index([sucursal_id], map: "idx_comp_sucursal")

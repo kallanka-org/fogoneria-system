@@ -178,3 +178,14 @@ Sí, las comandas y las mesas se actualizan en vivo.
 
 **¿Los comprobantes ya van a SUNAT?**
 La integración está preparada, pero pendiente de la OSE. Por ahora quedan registrados en el sistema.
+
+---
+
+## 13. Novedades 2026-11-29
+
+- **Club por QR:** en Fidelización puedes descargar el QR de afiliación. El comensal se registra con nombre y celular, acepta la política de privacidad y no ve datos de otros clientes.
+- **Inventario:** Stock permite crear insumos y ajustar entradas/salidas; Escandallos edita la receta de cada plato y recalcula su costo. Elige una sucursal concreta (no “Todas”) para escribir.
+- **Personal:** Directorio, Roles y Propinas ya usan la base real. El reporte por trabajador se imputa por la fecha de cobro; el pozo diario se reparte entre los presentes.
+- **Caja:** el cobro admite propina por trabajador; el comprobante se puede emitir en el mismo flujo y el sistema impide emitir dos para la misma comanda.
+- **Analíticas:** además del P&L y el ranking, hay insights por hora/categoría/canal, filtros por fecha/sucursal y exportación a Excel o CSV.
+- **Demo:** el seed deja solo datos maestros; las comandas, caja y comprobantes se crean al operar. Para reiniciar datos operativos usa `db:demo:clean`.

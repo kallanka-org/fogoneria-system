@@ -461,17 +461,23 @@ export class StaffService extends TenantScopedService {
     const fechaTexto = query.fecha ?? diaLima();
     const { start, end } = this.rangoDia(fechaTexto);
 
-    const ordenes = await this.prisma.scoped.ordenes.findMany({
+    // La propina se imputa a la fecha en que se cobró (movimiento de caja), no
+    // a la fecha en que se abrió la comanda.
+    const movimientos = await this.prisma.scoped.movimientos_caja.findMany({
       where: {
-        ...(sucursalId ? { sucursal_id: sucursalId } : {}),
-        estado: { not: 'ANULADA' },
-        propina: { gt: 0 },
+        tipo: 'INGRESO',
+        concepto: { startsWith: 'Propina' },
         created_at: { gte: start, lt: end },
+        ...(sucursalId ? { turnos_caja: { sucursal_id: sucursalId } } : {}),
       },
       select: {
-        mesero_id: true,
-        propina: true,
-        usuarios: { select: { nombre: true } },
+        monto: true,
+        ordenes: {
+          select: {
+            mesero_id: true,
+            usuarios: { select: { nombre: true } },
+          },
+        },
       },
     });
 
@@ -481,14 +487,14 @@ export class StaffService extends TenantScopedService {
     >();
     let total = 0;
 
-    for (const orden of ordenes) {
-      const propina = Number(orden.propina ?? 0);
+    for (const mov of movimientos) {
+      const propina = Number(mov.monto ?? 0);
       if (propina <= 0) continue;
       total += propina;
-      const key = orden.mesero_id ?? 'sin-asignar';
+      const key = mov.ordenes?.mesero_id ?? 'sin-asignar';
       const current = map.get(key) ?? {
-        meseroId: orden.mesero_id ?? null,
-        nombre: orden.usuarios?.nombre ?? 'Sin trabajador asignado',
+        meseroId: mov.ordenes?.mesero_id ?? null,
+        nombre: mov.ordenes?.usuarios?.nombre ?? 'Sin trabajador asignado',
         monto: 0,
         ordenes: 0,
       };
@@ -543,15 +549,16 @@ export class StaffService extends TenantScopedService {
     }
 
     const { start, end } = this.rangoDia(fechaTexto);
-    const propinas = await this.prisma.scoped.ordenes.aggregate({
+    const propinas = await this.prisma.scoped.movimientos_caja.aggregate({
       where: {
-        sucursal_id: sucursalId,
-        estado: { not: 'ANULADA' },
+        tipo: 'INGRESO',
+        concepto: { startsWith: 'Propina' },
         created_at: { gte: start, lt: end },
+        turnos_caja: { sucursal_id: sucursalId },
       },
-      _sum: { propina: true },
+      _sum: { monto: true },
     });
-    const total = round2(Number(propinas._sum.propina ?? 0));
+    const total = round2(Number(propinas._sum.monto ?? 0));
     if (total <= 0) {
       throw new BadRequestException(
         'No hay propinas cobradas ese día en esta sucursal',

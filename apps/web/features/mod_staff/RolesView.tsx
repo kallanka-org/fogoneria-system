@@ -12,7 +12,6 @@ import { TableCard, THead, TH, TR, TD, RowActions } from "@/components/ui/data-t
 import { useNotifications } from "@/components/dashboard/providers/notifications";
 import { useSession } from "@/components/dashboard/providers/session";
 import { useStaff } from "@/features/mod_staff/provider";
-import { WaiterPermissionsCard } from "./WaiterPermissionsCard";
 import { rrhhApi } from "./api";
 
 /** Maestro de Roles: define los roles operativos del equipo. */
@@ -151,7 +150,6 @@ export function RolesView() {
 
   return (
     <div>
-      <WaiterPermissionsCard />
       <Toolbar
         left={
           <p className="text-sm text-ink-400">

@@ -16,7 +16,6 @@ import { initialAttendance, initialEmployees } from "@/lib/erp";
 import { KpiCard } from "@/components/ui/KpiCard";
 import { useSession } from "@/components/dashboard/providers/session";
 import { useActiveBranchId } from "@/components/dashboard/hooks/use-active-branch";
-import { WaiterPermissionsCard } from "./WaiterPermissionsCard";
 import { rrhhApi } from "./api";
 
 const quickCards = [
@@ -139,8 +138,6 @@ export function StaffWorkspace() {
           }
         />
       </div>
-
-      <WaiterPermissionsCard />
 
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-ink-900 mb-4">Acceso rápido</h3>

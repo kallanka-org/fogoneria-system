@@ -174,6 +174,8 @@ describe('AppTopBar', () => {
   });
 
   it('reinicia la demo solo al confirmar', () => {
+    const prevEmpresa = (estado.currentUser as { empresaId?: string | null }).empresaId;
+    (estado.currentUser as { empresaId?: string | null }).empresaId = null;
     render(<AppTopBar />);
     fireEvent.click(screen.getByLabelText('Perfil de usuario'));
     fireEvent.click(screen.getByText('Reiniciar datos demo'));
@@ -181,14 +183,18 @@ describe('AppTopBar', () => {
     fireEvent.click(screen.getByText('Reiniciar'));
     expect(estado.resetDemoData).toHaveBeenCalled();
     expect(estado.notify).toHaveBeenCalledWith('Datos reiniciados', expect.any(String));
+    (estado.currentUser as { empresaId?: string | null }).empresaId = prevEmpresa;
   });
 
   it('cancelar el reinicio no borra nada', () => {
+    const prevEmpresa = (estado.currentUser as { empresaId?: string | null }).empresaId;
+    (estado.currentUser as { empresaId?: string | null }).empresaId = null;
     render(<AppTopBar />);
     fireEvent.click(screen.getByLabelText('Perfil de usuario'));
     fireEvent.click(screen.getByText('Reiniciar datos demo'));
     fireEvent.click(screen.getByText('Cancelar'));
     expect(estado.resetDemoData).not.toHaveBeenCalled();
+    (estado.currentUser as { empresaId?: string | null }).empresaId = prevEmpresa;
   });
 
   it('cierra sesión desde el perfil', () => {

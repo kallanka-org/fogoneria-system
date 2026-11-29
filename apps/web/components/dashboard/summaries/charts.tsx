@@ -11,10 +11,19 @@ import {
   Pie,
   PieChart,
   ResponsiveContainer,
+  Tooltip,
   XAxis,
+  YAxis,
 } from "recharts";
 
 export const chartTick = { fontSize: 12, fill: "var(--c-mute)" };
+const tooltipStyle = {
+  background: "var(--c-surface)",
+  border: "1px solid rgba(128,128,128,0.2)",
+  borderRadius: "12px",
+  fontSize: "12px",
+  color: "var(--c-strong)",
+};
 
 function ChartFrame({ children, label }: { children: React.ReactNode; label: string }) {
   return (
@@ -31,9 +40,11 @@ export function MiniBars({ data, label, barSize = 24 }: { data: { name: string; 
   if (data.length === 0) return <p className="text-sm text-ink-400 text-center py-8">Sin datos aún.</p>;
   return (
     <ChartFrame label={label}>
-      <BarChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
+      <BarChart data={data} margin={{ top: 5, right: 8, left: -16, bottom: 0 }}>
         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={chartTick} dy={10} interval={0} />
-        <Bar dataKey="v" fill="currentColor" radius={[4, 4, 0, 0]} barSize={barSize} />
+        <YAxis axisLine={false} tickLine={false} tick={chartTick} width={44} allowDecimals={false} />
+        <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "rgba(128,128,128,0.08)" }} />
+        <Bar dataKey="v" name="Valor" fill="currentColor" radius={[4, 4, 0, 0]} barSize={barSize} />
       </BarChart>
     </ChartFrame>
   );
@@ -44,7 +55,7 @@ export function MiniArea({ data, label, id }: { data: { name: string; v: number 
   if (data.length === 0) return <p className="text-sm text-ink-400 text-center py-8">Sin datos aún.</p>;
   return (
     <ChartFrame label={label}>
-      <AreaChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
+      <AreaChart data={data} margin={{ top: 5, right: 8, left: -16, bottom: 0 }}>
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor="currentColor" stopOpacity={0.25} />
@@ -52,7 +63,9 @@ export function MiniArea({ data, label, id }: { data: { name: string; v: number 
           </linearGradient>
         </defs>
         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={chartTick} dy={10} />
-        <Area type="monotone" dataKey="v" stroke="currentColor" strokeWidth={2} fillOpacity={1} fill={`url(#${id})`} />
+        <YAxis axisLine={false} tickLine={false} tick={chartTick} width={44} allowDecimals={false} />
+        <Tooltip contentStyle={tooltipStyle} />
+        <Area type="monotone" dataKey="v" name="Valor" stroke="currentColor" strokeWidth={2} fillOpacity={1} fill={`url(#${id})`} />
       </AreaChart>
     </ChartFrame>
   );
@@ -63,9 +76,11 @@ export function MiniLine({ data, label }: { data: { name: string; v: number }[];
   if (data.length === 0) return <p className="text-sm text-ink-400 text-center py-8">Sin datos aún.</p>;
   return (
     <ChartFrame label={label}>
-      <LineChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
+      <LineChart data={data} margin={{ top: 5, right: 8, left: -16, bottom: 0 }}>
         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={chartTick} dy={10} />
-        <Line type="monotone" dataKey="v" stroke="currentColor" strokeWidth={2} dot={{ r: 3, fill: "currentColor", strokeWidth: 2, stroke: "var(--c-surface)" }} />
+        <YAxis axisLine={false} tickLine={false} tick={chartTick} width={44} allowDecimals={false} />
+        <Tooltip contentStyle={tooltipStyle} />
+        <Line type="monotone" dataKey="v" name="Valor" stroke="currentColor" strokeWidth={2} dot={{ r: 3, fill: "currentColor", strokeWidth: 2, stroke: "var(--c-surface)" }} />
       </LineChart>
     </ChartFrame>
   );
@@ -82,6 +97,7 @@ export function MiniDonut({ data, label }: { data: { name: string; v: number }[]
       <div className="h-full flex-1 text-primary">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
+            <Tooltip contentStyle={tooltipStyle} />
             <Pie data={data} dataKey="v" nameKey="name" innerRadius="62%" outerRadius="90%" paddingAngle={2} strokeWidth={0}>
               {data.map((_, i) => (
                 <Cell key={i} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />

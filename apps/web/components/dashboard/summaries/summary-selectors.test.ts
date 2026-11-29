@@ -31,13 +31,14 @@ import type { Combo, PriceList, Product, ProductCategory } from '@/lib/erp-catal
 
 describe('formatos', () => {
   it('parsea importes con símbolos y separadores', () => {
+    expect(parseMoney('S/ 1,234.50')).toBe(1234.5);
     expect(parseMoney('$1,234.50')).toBe(1234.5);
     expect(parseMoney('  $ 20 ')).toBe(20);
     expect(parseMoney('no-numero')).toBe(0);
   });
 
   it('formatea a dos decimales', () => {
-    expect(fmtMoney(1234.5)).toBe('$1234.50');
+    expect(fmtMoney(1234.5)).toBe('S/ 1234.50');
   });
 });
 
@@ -81,7 +82,7 @@ describe('ordenesSummary', () => {
     expect(kpis[0]).toMatchObject({ value: '4', hint: '1 por confirmar' });
     expect(kpis[1].value).toBe('1');
     expect(kpis[2].value).toBe('1');
-    expect(kpis[3].value).toBe('$25.00');
+    expect(kpis[3].value).toBe('S/ 25.00');
     expect(bars).toEqual([
       { name: 'Por conf.', v: 1 },
       { name: 'Cocina', v: 1 },
@@ -91,7 +92,7 @@ describe('ordenesSummary', () => {
   });
 
   it('sin comandas el ticket es cero', () => {
-    expect(ordenesSummary([]).kpis[3].value).toBe('$0.00');
+    expect(ordenesSummary([]).kpis[3].value).toBe('S/ 0.00');
   });
 });
 
@@ -107,9 +108,9 @@ describe('cajaSummary', () => {
     expect(resumen.ingresos).toBe(150.5);
     expect(resumen.egresos).toBe(20);
     expect(resumen.kpis).toMatchObject([
-      { label: 'Saldo del turno', value: '$130.50' },
-      { label: 'Ingresos', value: '$150.50', hint: '2 movimientos' },
-      { label: 'Egresos', value: '$20.00', hint: '1 movimientos' },
+      { label: 'Saldo del turno', value: 'S/ 130.50' },
+      { label: 'Ingresos', value: 'S/ 150.50', hint: '2 movimientos' },
+      { label: 'Egresos', value: 'S/ 20.00', hint: '1 movimientos' },
       { label: 'Movimientos', value: '3' },
     ]);
     expect(resumen.byMethod).toEqual([
@@ -119,7 +120,7 @@ describe('cajaSummary', () => {
   });
 
   it('sin movimientos devuelve ceros', () => {
-    expect(cajaSummary([]).kpis[0].value).toBe('$0.00');
+    expect(cajaSummary([]).kpis[0].value).toBe('S/ 0.00');
   });
 });
 
@@ -133,9 +134,9 @@ describe('comprobantesSummary', () => {
   it('suma solo las pagadas y cuenta anuladas', () => {
     const { kpis, donut } = comprobantesSummary(recibos);
     expect(kpis[0].value).toBe('3');
-    expect(kpis[1]).toMatchObject({ value: '2', hint: '$100.00' });
+    expect(kpis[1]).toMatchObject({ value: '2', hint: 'S/ 100.00' });
     expect(kpis[2].hint).toBe('requieren revisión');
-    expect(kpis[3].value).toBe('$100.00');
+    expect(kpis[3].value).toBe('S/ 100.00');
     expect(donut).toEqual([
       { name: 'Pagadas', v: 2 },
       { name: 'Anuladas', v: 1 },
@@ -196,13 +197,13 @@ describe('combosSummary y promosSummary', () => {
   it('promedia solo los activos y corta a 6 barras', () => {
     const { kpis, bars } = combosSummary(combos);
     expect(kpis[0]).toMatchObject({ value: '3', hint: '2 activos' });
-    expect(kpis[1].value).toBe('$20.50');
+    expect(kpis[1].value).toBe('S/ 20.50');
     expect(kpis[3].value).toBe('1');
     expect(bars).toHaveLength(2);
   });
 
   it('sin combos activos el promedio es cero', () => {
-    expect(combosSummary([]).kpis[1].value).toBe('$0.00');
+    expect(combosSummary([]).kpis[1].value).toBe('S/ 0.00');
   });
 
   it('resume cupones y su uso', () => {
@@ -247,19 +248,19 @@ describe('cartaSummary y priceListsSummary', () => {
     const { kpis, bars } = cartaSummary(productos, categorias, priceOf);
     expect(kpis[0]).toMatchObject({ value: '2', hint: 'de 3 en maestro' });
     expect(kpis[1].value).toBe('2');
-    expect(kpis[2].value).toBe('$20.00');
+    expect(kpis[2].value).toBe('S/ 20.00');
     expect(kpis[3].value).toBe('1');
     expect(bars).toEqual([
       { name: 'Fondos', v: 1 },
       { name: 'Bebidas', v: 1 },
     ]);
-    expect(cartaSummary([], [], priceOf).kpis[2].value).toBe('$0.00');
+    expect(cartaSummary([], [], priceOf).kpis[2].value).toBe('S/ 0.00');
   });
 
   it('resume listas con la activa y la vigencia', () => {
     const { kpis, bars } = priceListsSummary([lista], productos);
     expect(kpis[0]).toMatchObject({ value: '1', hint: 'activa: Carta' });
-    expect(kpis[1].value).toBe('$20.00');
+    expect(kpis[1].value).toBe('S/ 20.00');
     expect(kpis[3]).toMatchObject({ value: '12-31', hint: '2026-01-01' });
     expect(bars[0]).toEqual({ name: 'Carta', v: 20 });
   });
@@ -296,14 +297,14 @@ describe('clientesSummary y gastosSummary', () => {
 
   it('agrupa gastos por categoría y calcula el pendiente', () => {
     const gastos = [
-      { amount: '$120.00', status: 'Pagado', category: 'Insumos' },
-      { amount: '$80.00', status: 'Pendiente', category: 'Insumos' },
-      { amount: '$30.00', status: 'Pagado', category: 'Servicios' },
+      { amount: 'S/ 120.00', status: 'Pagado', category: 'Insumos' },
+      { amount: 'S/ 80.00', status: 'Pendiente', category: 'Insumos' },
+      { amount: 'S/ 30.00', status: 'Pagado', category: 'Servicios' },
     ] as Expense[];
     const { kpis, bars } = gastosSummary(gastos);
-    expect(kpis[0]).toMatchObject({ value: '$230.00', hint: '3 registros' });
-    expect(kpis[1].value).toBe('$150.00');
-    expect(kpis[2].value).toBe('$80.00');
+    expect(kpis[0]).toMatchObject({ value: 'S/ 230.00', hint: '3 registros' });
+    expect(kpis[1].value).toBe('S/ 150.00');
+    expect(kpis[2].value).toBe('S/ 80.00');
     expect(kpis[3].value).toBe('2');
     expect(bars).toEqual([
       { name: 'Insumos', v: 200 },

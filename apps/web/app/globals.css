@@ -29,6 +29,8 @@
   --color-primary: var(--c-primary);
   --color-primary-hover: var(--c-primary-hover);
   --color-surface: var(--c-surface);
+  --color-canvas: var(--c-bg);
+  --color-danger: var(--c-danger);
 
   /* Escala tipográfica permitida: 12 / 13 / 14 / 16 / 18 / 24 */
   --text-xs: 12px;
@@ -49,6 +51,7 @@
   --c-surface: #fffdf9;
   --c-primary: #c13614;
   --c-primary-hover: #a03014;
+  --c-danger: #dc2626;
 }
 
 .dark {
@@ -60,6 +63,7 @@
   --c-surface: #1e1b18;
   --c-primary: #f8603b;
   --c-primary-hover: #ff7452;
+  --c-danger: #f87171;
 }
 
 html {
@@ -84,6 +88,11 @@ body {
 /* Solo regular (400) y medium (500) */
 .font-medium {
   font-weight: 500;
+}
+
+/* Cifras tabulares alineadas en KPIs y tablas */
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Animaciones base (port de Vite) */

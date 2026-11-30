@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const estado = vi.hoisted(() => ({
   hasSession: false,
+  currentUser: { role: 'sucursal' as string | undefined },
   receipts: [] as unknown[],
   setReceipts: vi.fn(),
   annulReceipt: vi.fn(),
@@ -159,7 +160,7 @@ const comprobante = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const ordenApi = { id: 'o-1', numero_orden: 'ORD-1', total: '118', origen: 'MESA' };
+const ordenApi = { id: 'o-2', numero_orden: 'ORD-2', total: '118', origen: 'MESA' };
 
 beforeEach(() => {
   estado.hasSession = false;
@@ -198,14 +199,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function irAGestion() {
-  fireEvent.click(screen.getAllByRole('button', { name: 'Emitir comprobante' })[0]!);
-}
-
 describe('ComprobantesPage demo', () => {
   it('envía a SUNAT, muestra el CDR y anula con motivo', () => {
     render(<ComprobantesPage />);
-    irAGestion();
     fireEvent.click(screen.getAllByText('Enviar')[0]);
     expect(estado.enviarSunat).toHaveBeenCalled();
 
@@ -223,7 +219,6 @@ describe('ComprobantesPage demo', () => {
 
   it('genera el resumen diario y alterna contingencia', () => {
     render(<ComprobantesPage />);
-    irAGestion();
     fireEvent.click(screen.getByText(/Resumen diario/));
     expect(estado.generarResumenDiario).toHaveBeenCalled();
     expect(estado.notify).toHaveBeenCalledWith('Resumen diario generado', expect.any(String));
@@ -235,8 +230,7 @@ describe('ComprobantesPage demo', () => {
 
   it('emite una boleta demo y la agrega a la lista', () => {
     render(<ComprobantesPage />);
-    irAGestion();
-    fireEvent.click(screen.getByText('+ Emitir comprobante'));
+    fireEvent.click(screen.getByText(/\+ Emitir comprobante/));
     fireEvent.change(screen.getByPlaceholderText('Ej. Mesa 4'), { target: { value: 'Mesa 4' } });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '59' } });
     fireEvent.click(screen.getByText('Emitir'));
@@ -246,9 +240,8 @@ describe('ComprobantesPage demo', () => {
 
   it('valida factura con RUC y muestra la nota de crédito', () => {
     render(<ComprobantesPage />);
-    irAGestion();
-    fireEvent.click(screen.getByText('+ Emitir comprobante'));
-    fireEvent.change(screen.getAllByRole('combobox')[0]!, { target: { value: '01' } });
+    fireEvent.click(screen.getByText(/\+ Emitir comprobante/));
+    fireEvent.change(screen.getAllByRole('combobox')[2]!, { target: { value: '01' } });
     fireEvent.change(screen.getByPlaceholderText('Ej. Mesa 4'), { target: { value: 'Mesa 4' } });
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '118' } });
     expect(screen.getByText('Emitir').closest('button')!.disabled).toBe(true);
@@ -260,38 +253,44 @@ describe('ComprobantesPage demo', () => {
     );
   });
 
-  it('navega desde el panel a la tabla de emitidos', async () => {
+  it('muestra la vista previa imprimible y filtra por búsqueda', () => {
     render(<ComprobantesPage />);
-    fireEvent.click(screen.getByRole('button', { name: /Emitidos/ }));
-    expect(await screen.findByText('Número')).toBeTruthy();
+    fireEvent.click(screen.getAllByText('Ver')[0]!);
+    expect(screen.getByText('BOLETA DE VENTA ELECTRÓNICA')).toBeTruthy();
+    fireEvent.click(screen.getByText('Cerrar'));
+
+    fireEvent.change(screen.getByPlaceholderText('Buscar serie, cliente o DNI/RUC'), {
+      target: { value: 'B001-2' },
+    });
+    expect(screen.queryByText('B001-1')).toBeNull();
+    expect(screen.getByText('B001-2')).toBeTruthy();
   });
 });
 
 describe('ComprobantesPage con sesión', () => {
   beforeEach(() => {
     estado.hasSession = true;
+    estado.currentUser = { role: 'sucursal' };
   });
 
   it('lista comprobantes y comandas pagadas desde la API', async () => {
     render(<ComprobantesPage />);
     await waitFor(() => expect(api.listar).toHaveBeenCalled());
-    irAGestion();
     await waitFor(() => expect(screen.getByText('B001-1')).toBeTruthy());
     expect(screen.getByText('Pendiente de OSE')).toBeTruthy();
     expect(screen.getByText('Ana')).toBeTruthy();
   });
 
-  it('emite una boleta sobre una comanda pagada', async () => {
+  it('emite una boleta sobre una comanda pagada pendiente', async () => {
     render(<ComprobantesPage />);
     await waitFor(() => expect(ordenes.listOrders).toHaveBeenCalled());
-    irAGestion();
-    fireEvent.click(screen.getByText('+ Emitir comprobante'));
-    await waitFor(() => expect(screen.getByText(/ORD-1/)).toBeTruthy());
-    fireEvent.change(screen.getAllByRole('combobox').at(-1)!, { target: { value: 'o-1' } });
+    fireEvent.click(screen.getByText(/\+ Emitir comprobante/));
+    await waitFor(() => expect(screen.getByText(/ORD-2/)).toBeTruthy());
+    fireEvent.change(screen.getAllByRole('combobox').at(-1)!, { target: { value: 'o-2' } });
     fireEvent.click(screen.getByText('Emitir'));
 
     await waitFor(() =>
-      expect(api.emitir).toHaveBeenCalledWith({ ordenId: 'o-1', tipo: 'BOLETA' }),
+      expect(api.emitir).toHaveBeenCalledWith({ ordenId: 'o-2', tipo: 'BOLETA' }),
     );
     expect(estado.notify).toHaveBeenCalledWith('Comprobante emitido', expect.stringContaining('B001-2'));
     await waitFor(() => expect(api.listar).toHaveBeenCalledTimes(2));
@@ -300,17 +299,16 @@ describe('ComprobantesPage con sesión', () => {
   it('emite una factura con RUC como referencia del cliente', async () => {
     render(<ComprobantesPage />);
     await waitFor(() => expect(ordenes.listOrders).toHaveBeenCalled());
-    irAGestion();
-    fireEvent.click(screen.getByText('+ Emitir comprobante'));
-    await waitFor(() => expect(screen.getByText(/ORD-1/)).toBeTruthy());
-    fireEvent.change(screen.getAllByRole('combobox')[0]!, { target: { value: '01' } });
+    fireEvent.click(screen.getByText(/\+ Emitir comprobante/));
+    await waitFor(() => expect(screen.getByText(/ORD-2/)).toBeTruthy());
+    fireEvent.change(screen.getAllByRole('combobox')[2]!, { target: { value: '01' } });
     fireEvent.change(screen.getByPlaceholderText('20123456789'), { target: { value: '20123456786' } });
-    fireEvent.change(screen.getAllByRole('combobox').at(-1)!, { target: { value: 'o-1' } });
+    fireEvent.change(screen.getAllByRole('combobox').at(-1)!, { target: { value: 'o-2' } });
     fireEvent.click(screen.getByText('Emitir'));
 
     await waitFor(() =>
       expect(api.emitir).toHaveBeenCalledWith({
-        ordenId: 'o-1',
+        ordenId: 'o-2',
         tipo: 'FACTURA',
         clienteRef: '20123456786',
       }),
@@ -321,20 +319,25 @@ describe('ComprobantesPage con sesión', () => {
     api.emitir.mockRejectedValue(new Error('La comanda no está pagada'));
     render(<ComprobantesPage />);
     await waitFor(() => expect(ordenes.listOrders).toHaveBeenCalled());
-    irAGestion();
-    fireEvent.click(screen.getByText('+ Emitir comprobante'));
-    await waitFor(() => expect(screen.getByText(/ORD-1/)).toBeTruthy());
-    fireEvent.change(screen.getAllByRole('combobox').at(-1)!, { target: { value: 'o-1' } });
+    fireEvent.click(screen.getByText(/\+ Emitir comprobante/));
+    await waitFor(() => expect(screen.getByText(/ORD-2/)).toBeTruthy());
+    fireEvent.change(screen.getAllByRole('combobox').at(-1)!, { target: { value: 'o-2' } });
     fireEvent.click(screen.getByText('Emitir'));
     await waitFor(() =>
       expect(estado.notify).toHaveBeenCalledWith('No se pudo emitir', 'La comanda no está pagada'),
     );
   });
 
-  it('anula por UUID y avisa si el comprobante ya no está', async () => {
-    render(<ComprobantesPage />);
+  it('anula por UUID cuando el rol tiene permiso y oculta Anular al cajero', async () => {
+    estado.currentUser = { role: 'cajero' };
+    const { unmount } = render(<ComprobantesPage />);
     await waitFor(() => expect(api.listar).toHaveBeenCalled());
-    irAGestion();
+    await waitFor(() => expect(screen.getByText('B001-1')).toBeTruthy());
+    expect(screen.queryByText('Anular')).toBeNull();
+    unmount();
+
+    estado.currentUser = { role: 'sucursal' };
+    render(<ComprobantesPage />);
     await waitFor(() => expect(screen.getByText('Anular')).toBeTruthy());
     fireEvent.click(screen.getByText('Anular'));
     fireEvent.change(screen.getByPlaceholderText('Ej. Error en los datos del cliente'), {
@@ -349,7 +352,6 @@ describe('ComprobantesPage con sesión', () => {
     api.anular.mockRejectedValue(new Error('Sin turno'));
     const { unmount } = render(<ComprobantesPage />);
     await waitFor(() => expect(api.listar).toHaveBeenCalled());
-    irAGestion();
     await waitFor(() => expect(screen.getByText('Anular')).toBeTruthy());
     fireEvent.click(screen.getByText('Anular'));
     fireEvent.change(screen.getByPlaceholderText('Ej. Error en los datos del cliente'), {
@@ -363,7 +365,6 @@ describe('ComprobantesPage con sesión', () => {
     unmount();
     api.listar.mockRejectedValue(new Error('API caída'));
     render(<ComprobantesPage />);
-    irAGestion();
     await waitFor(() => expect(screen.getByText(/API caída/)).toBeTruthy());
   });
 });

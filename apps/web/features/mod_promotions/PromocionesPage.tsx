@@ -16,7 +16,6 @@ import { initialPromos } from "@/lib/erp";
 import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
 import { MiniBars } from "@/components/dashboard/summaries/charts";
 import { promosSummary } from "@/components/dashboard/summaries/summary-selectors";
-import { HubBlocks } from "@/components/dashboard/workspace-ui";
 
 /** Promociones: cupones con cupo + promociones programadas con vigencia. */
 export function PromocionesPage() {
@@ -127,17 +126,6 @@ export function PromocionesPage() {
           ))}
         </tbody>
       </TableCard>
-      </div>
-
-      <div className="mt-8">
-      <HubBlocks
-        acceso={[{ label: "Crear cupón", onSelect: () => setModalOpen(true) }]}
-        informes={[
-          { label: "Canjes por cupón", href: "#promos-resumen" },
-          { label: "Cupones", href: "#promos-cupones" },
-          { label: "Programadas por horario", href: "#promos-programadas" },
-        ]}
-      />
       </div>
 
       <ConfirmDialog

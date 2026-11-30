@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { RolEmpresa } from "@fogoneria/contracts/mod_staff";
 import { initialEmployees } from "@/lib/erp";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -9,18 +10,69 @@ import { Field, TextInput, Textarea } from "@/components/ui/fields";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { TableCard, THead, TH, TR, TD, RowActions } from "@/components/ui/data-table";
 import { useNotifications } from "@/components/dashboard/providers/notifications";
+import { useSession } from "@/components/dashboard/providers/session";
 import { useStaff } from "@/features/mod_staff/provider";
-import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
-import { MiniBars } from "@/components/dashboard/summaries/charts";
+import { rrhhApi } from "./api";
 
 /** Maestro de Roles: define los roles operativos del equipo. */
 export function RolesView() {
+  const { hasSession, currentUser } = useSession();
   const { roles, setRoles } = useStaff();
   const { notify } = useNotifications();
+  const [apiRoles, setApiRoles] = useState<RolEmpresa[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", description: "" });
   const [pendingDelete, setPendingDelete] = useState<{ id: string; name: string } | null>(null);
+
+  const canManage = !hasSession || currentUser?.role === "admin" || currentUser?.role === "sucursal";
+
+  const refresh = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!hasSession) return;
+      setLoading(true);
+      try {
+        const list = await rrhhApi.listRoles({ signal });
+        setApiRoles(list);
+      } catch (err) {
+        if (signal?.aborted) return;
+        notify("No se pudieron cargar los roles", err instanceof Error ? err.message : "Reintenta.");
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [hasSession, notify],
+  );
+
+  useEffect(() => {
+    if (!hasSession) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void refresh(controller.signal);
+    }, 0);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [hasSession, refresh]);
+
+  const rows = hasSession
+    ? apiRoles
+        .filter((r) => r.activo)
+        .map((r) => ({
+          id: r.id,
+          name: r.nombre,
+          description: r.descripcion ?? "",
+          count: r.empleadosCount,
+        }))
+    : roles.map((r) => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        count: initialEmployees.filter((e) => e.role === r.name).length,
+      }));
 
   const openCreate = () => {
     setEditingId(null);
@@ -29,15 +81,41 @@ export function RolesView() {
   };
 
   const openEdit = (id: string) => {
-    const r = roles.find((x) => x.id === id);
+    const r = rows.find((x) => x.id === id);
     if (!r) return;
     setEditingId(id);
     setForm({ name: r.name, description: r.description });
     setModalOpen(true);
   };
 
-  const save = () => {
+  const save = async () => {
     if (!form.name.trim()) return;
+    if (hasSession) {
+      setSaving(true);
+      try {
+        if (editingId) {
+          await rrhhApi.updateRole(editingId, {
+            nombre: form.name.trim(),
+            descripcion: form.description.trim(),
+          });
+          notify("Rol actualizado", `"${form.name.trim()}" guardado.`);
+        } else {
+          await rrhhApi.createRole({
+            nombre: form.name.trim(),
+            descripcion: form.description.trim() || undefined,
+          });
+          notify("Rol creado", `"${form.name.trim()}" añadido al maestro.`);
+        }
+        setModalOpen(false);
+        await refresh();
+      } catch (err) {
+        notify("No se pudo guardar el rol", err instanceof Error ? err.message : "Reintenta.");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (editingId) {
       setRoles(roles.map((r) => (r.id === editingId ? { ...r, description: form.description } : r)));
       notify("Rol actualizado", `"${form.name}" guardado.`);
@@ -49,46 +127,41 @@ export function RolesView() {
     setModalOpen(false);
   };
 
-  const remove = (id: string) => {
-    const role = roles.find((r) => r.id === id);
-    if (role && initialEmployees.some((e) => e.role === role.name)) return;
+  const remove = async (id: string) => {
+    const role = rows.find((r) => r.id === id);
+    if (!role || role.count > 0) return;
+
+    if (hasSession) {
+      try {
+        await rrhhApi.updateRole(id, { activo: false });
+        setPendingDelete(null);
+        notify("Rol desactivado", "Se retiró del maestro.");
+        await refresh();
+      } catch (err) {
+        notify("No se pudo eliminar", err instanceof Error ? err.message : "Reintenta.");
+      }
+      return;
+    }
+
     setRoles(roles.filter((r) => r.id !== id));
     setPendingDelete(null);
     notify("Rol eliminado", "Se retiró del maestro.");
   };
 
-  const summary = useMemo(() => {
-    const on = initialEmployees.filter((e) => e.onShift).length;
-    return {
-      kpis: [
-        { label: "Roles", value: String(roles.length), hint: "operativos" },
-        { label: "Equipo", value: String(initialEmployees.length), hint: "personas" },
-        { label: "En turno", value: String(on), hint: "ahora mismo" },
-        { label: "Cobertura", value: roles.length === 0 ? "—" : `${Math.round((initialEmployees.length / roles.length) * 10) / 10}x`, hint: "personas por rol" },
-      ],
-      bars: roles.slice(0, 6).map((r) => ({
-        name: r.name.slice(0, 10),
-        v: initialEmployees.filter((e) => e.role === r.name).length,
-      })),
-    };
-  }, [roles]);
-
   return (
     <div>
-      <ModuleSummary
-        kpis={summary.kpis}
-        chartTitle="Equipo por rol"
-        chartSubtitle="Cobertura operativa de tu franquicia"
-        ariaLabel="Resumen de roles"
-      >
-        <MiniBars data={summary.bars} label="Personas por rol" />
-      </ModuleSummary>
       <Toolbar
-        left={<p className="text-sm text-ink-400">{roles.length} roles operativos.</p>}
+        left={
+          <p className="text-sm text-ink-400">
+            {loading ? "Cargando roles…" : `${rows.length} roles operativos.`}
+          </p>
+        }
         right={
-          <Button onClick={openCreate}>
-            + Nuevo rol
-          </Button>
+          canManage ? (
+            <Button onClick={openCreate}>
+              + Nuevo rol
+            </Button>
+          ) : undefined
         }
       />
 
@@ -102,26 +175,27 @@ export function RolesView() {
           </tr>
         </THead>
         <tbody>
-          {roles.map((r) => {
-            const count = initialEmployees.filter((e) => e.role === r.name).length;
-            return (
-              <TR key={r.id}>
-                <TD tone="strong">{r.name}</TD>
-                <TD>{r.description}</TD>
-                <TD className="tnum">
-                  {count} persona{count === 1 ? "" : "s"}
-                </TD>
-                <TD right nowrap>
+          {rows.map((r) => (
+            <TR key={r.id}>
+              <TD tone="strong">{r.name}</TD>
+              <TD>{r.description || "—"}</TD>
+              <TD className="tnum">
+                {r.count} persona{r.count === 1 ? "" : "s"}
+              </TD>
+              <TD right nowrap>
+                {canManage ? (
                   <RowActions
                     onEdit={() => openEdit(r.id)}
                     onDelete={() => setPendingDelete({ id: r.id, name: r.name })}
-                    deleteDisabled={count > 0}
-                    deleteTitle={count > 0 ? "Tiene equipo asignado" : "Eliminar"}
+                    deleteDisabled={r.count > 0}
+                    deleteTitle={r.count > 0 ? "Tiene equipo asignado" : "Eliminar"}
                   />
-                </TD>
-              </TR>
-            );
-          })}
+                ) : (
+                  <span className="text-xs text-ink-400">—</span>
+                )}
+              </TD>
+            </TR>
+          ))}
         </tbody>
       </TableCard>
 
@@ -135,7 +209,7 @@ export function RolesView() {
         }
         confirmLabel="Eliminar"
         danger
-        onConfirm={() => pendingDelete && remove(pendingDelete.id)}
+        onConfirm={() => pendingDelete && void remove(pendingDelete.id)}
         onCancel={() => setPendingDelete(null)}
       />
 
@@ -148,8 +222,8 @@ export function RolesView() {
               <Button variant="ghost" onClick={() => setModalOpen(false)}>
                 Cancelar
               </Button>
-              <Button disabled={!form.name.trim()} onClick={save}>
-                Guardar
+              <Button disabled={saving || !form.name.trim()} onClick={() => void save()}>
+                {saving ? "Guardando..." : "Guardar"}
               </Button>
             </>
           }
@@ -160,7 +234,7 @@ export function RolesView() {
                 type="text"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                disabled={!!editingId}
+                disabled={!!editingId && !hasSession}
                 placeholder="Ej. Anfitrión"
                 className="disabled:opacity-50"
               />

@@ -13,7 +13,11 @@ export function canMarkListo(role: AppRole | undefined, mode: OrdersMode): boole
 }
 
 /** Solo el mesero anula un pendiente suyo. */
-export function canAnularPendiente(role: AppRole | undefined, order: { status: string; waiter?: string }, me: string): boolean {
+export function canAnularPendiente(
+  role: AppRole | undefined,
+  order: { status: string; waiter?: string },
+  me: string,
+): boolean {
   return role === "mesero" && order.status === "pendiente" && order.waiter === me;
 }
 
@@ -32,14 +36,14 @@ export function canOpenAccount(role: AppRole | undefined): boolean {
   return role === "mesero" || role === "sucursal";
 }
 
-/** Cobran las cuentas la sucursal y el cajero. El mesero solo atiende. */
+/** Cobran las cuentas la sucursal, el cajero, el admin y el mesero. */
 export function canCheckout(role: AppRole | undefined): boolean {
   return role === "sucursal" || role === "cajero" || role === "mesero" || role === "admin";
 }
 
-/** Solo la sucursal anula cuentas (con motivo y auditoría). */
+/** Sucursal y admin anulan cuentas; el mesero solo su comanda pendiente. */
 export function canAnnulAccount(role: AppRole | undefined): boolean {
-  return role === "sucursal" || role === "mesero" || role === "admin";
+  return role === "sucursal" || role === "admin";
 }
 
 /** Reservas: las gestionan sucursal y dueño (servicio al cliente). */
@@ -55,4 +59,9 @@ export function canChangeTableStatus(role: AppRole | undefined): boolean {
 /** La caja la operan la sucursal y el cajero. El administrador mira en lectura. */
 export function canOperateCash(role: AppRole | undefined): boolean {
   return role === "sucursal" || role === "cajero";
+}
+
+/** Solo sucursal y admin anulan comprobantes emitidos (nota de crédito / baja). */
+export function canAnnulReceipt(role: AppRole | undefined): boolean {
+  return role === "sucursal" || role === "admin";
 }

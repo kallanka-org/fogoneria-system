@@ -1,6 +1,6 @@
 # orders — especificación
 
-**Estado:** API real (KDS y mesero); cuentas aún locales · **Última revisión:** 2026-11-21
+**Estado:** API real (KDS y mesero); cuentas aún locales · **Última revisión:** 2026-11-24
 
 ## 1. Propósito
 
@@ -31,6 +31,7 @@ Reglas:
 - `mesero_id` sale del JWT; `numero_orden` de `SequencesService` (autocommit, fuera de la tx; un hueco es aceptado).
 - Estados: `POR_CONFIRMAR → EN_COCINA → LISTO → ENTREGADO → PAGADA/CERRADA`; `ANULADA` solo desde `POR_CONFIRMAR` (400 después; trigger `DB_ORDEN_ANULACION_TARDIA`).
 - `PAGADA` **no** se escribe por esta ruta: la pone caja con `POST /cash/charges`.
+- No se permite crear comandas sobre mesas en `MANTENIMIENTO` ni `RESERVADA` (409). Una reserva marca la mesa `RESERVADA` solo si es para hoy; las reservas futuras no bloquean el salón.
 - Al `ENTREGADO`: kardex por receta (idempotente) y evento `order.updated`.
 - `orders/board` calcula SLA de 20 min desde `confirmacion_at ?? ingreso_at`; el cron marca `alerta_sla` y emite `order.sla`.
 
@@ -44,7 +45,7 @@ Reglas:
 
 - `/app/ordenes` y `/app/cocina` → `OrdersBoardPage` (4 columnas, contadores, SLA en vivo, canal en vivo).
 - `/app/mozo` → `MozoView` con `AccountPanel`: mesa real (`GET /tables`), enviar comanda, «Mis comandas» por `mesero_id`, entregar/anular, badge del canal.
-- `lib/order-mapping.ts` es el único traductor API↔UI (estados, folio como `id`, `apiId`, modificadores → `notas` ≤500).
+- `lib/order-mapping.ts` es el único traductor API↔UI (estados, folio como `id`, `apiId`, modificadores estructurados + notas ≤500).
 - Un solo socket refresca tablero y comandas (`lib/orders-realtime.ts`).
 
 ## 6. Pruebas
@@ -74,8 +75,8 @@ Reglas:
 
 - Paridad de módulos (2026-11-21): feature `features/mod_orders/` y contrato `packages/contracts/src/mod_orders.ts` con el mismo ID que el backend. El subpath antiguo queda como alias `@deprecated` durante una release.
 
-- «Cerrar cuenta» en el panel del mesero intenta `PAGADA` por `PATCH` y recibe 400 (observación 4 del plan): derivar a Caja o guiar al usuario.
-- Los modificadores viajan como nota; el recargo se cobra en caja. Falta `items[].modificadores` si se quiere recargo en la comanda.
+- «Cerrar cuenta» desde el panel del mesero cobra con `POST /cash/charges` (turno abierto) y emite comprobante si corresponde; la UI no marca `PAGADA` por `PATCH`. El cobro exige que las comandas estén `ENTREGADO`: no adelanta estados de cocina ni dispara el kardex de una entrega que no ocurrió.
+- Los modificadores viajan como `opcionIds`; el servidor valida que la opción pertenezca a un grupo activo del plato y suma `precio_extra` al unitario. Los combos no admiten modificadores.
 - La «cuenta» (`TableAccount`) sigue en `localStorage`; no hay API de cuentas.
 - **Deuda RLS del KDS:** el planificador no ve `pg_statistic` de las tablas con RLS y el tablero recorre ~50k filas en vez de usar `idx_ordenes_estado` (157 ms vs 0,075 ms). Opciones en `docs/explain-orders.md` §6/§7: vista/función `SECURITY DEFINER`, contadores denormalizados o `pg_hint_plan`. No dar `BYPASSRLS` al rol de negocio.
 

@@ -98,19 +98,19 @@ import { RolesView } from './RolesView';
 describe('StaffModule', () => {
   it('pinta el equipo con su resumen', () => {
     const markup = renderToStaticMarkup(<StaffModule tab="equipo" />);
-    expect(markup).toContain('Resumen de personal');
-    expect(markup).toContain('Equipo en turno');
+    expect(markup).toContain('Rosa Quispe');
+    expect(markup).toContain('En turno');
   });
 
   it('pinta el plan de turnos por día', () => {
     const markup = renderToStaticMarkup(<StaffModule tab="turnos" />);
-    expect(markup).toContain('Cobertura de turnos');
+    expect(markup).toContain('Trabajador');
     expect(markup).toContain('Lun');
   });
 
   it('pinta el pozo de propinas y el reparto', () => {
     const markup = renderToStaticMarkup(<StaffModule tab="propinas" />);
-    expect(markup).toContain('Pozo vs equipo');
+    expect(markup).toContain('Pozo total de hoy');
     expect(markup).toContain('86.5');
   });
 });

@@ -12,8 +12,9 @@ import type {
 import type { Combo, PriceList, Product, ProductCategory } from "@/lib/erp-catalog";
 import type { SummaryKpi } from "./ModuleSummary";
 
-export const parseMoney = (v: string): number => Number(String(v).replace(/[$,\s]/g, "")) || 0;
-export const fmtMoney = (v: number): string => `$${v.toFixed(2)}`;
+export const parseMoney = (v: string): number =>
+  Number(String(v).replace(/S\/\.?|[$,\s]/g, "")) || 0;
+export const fmtMoney = (v: number): string => `S/ ${v.toFixed(2)}`;
 
 /* ---------- Mesas ---------- */
 export function mesasSummary(tables: Table[]): { kpis: SummaryKpi[]; donut: { name: string; v: number }[] } {
@@ -89,7 +90,7 @@ export function cajaSummary(cash: CashMovement[]): {
 
 /* ---------- Comprobantes ---------- */
 export function comprobantesSummary(receipts: Receipt[]): { kpis: SummaryKpi[]; donut: { name: string; v: number }[] } {
-  const pagadas = receipts.filter((r) => r.status === "Pagada");
+  const pagadas = receipts.filter((r) => r.status === "Pagada" || r.status === "Emitida");
   const anuladas = receipts.filter((r) => r.status === "Anulada");
   const total = pagadas.reduce((s, r) => s + r.total, 0);
   return {

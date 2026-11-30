@@ -48,7 +48,7 @@ export function BillingSummary() {
     <section aria-label="Facturación">
       <h3 className="text-sm font-medium text-ink-900 mb-3">Facturación</h3>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard label="MRR" value={`$${resumen.mrr.toFixed(2)}`} hint="suscripciones activas" />
+        <KpiCard label="MRR" value={`S/ ${resumen.mrr.toFixed(2)}`} hint="suscripciones activas" />
         <KpiCard label="Activas" value={String(resumen.active)} hint={`de ${resumen.total}`} />
         <KpiCard label="Trial" value={String(resumen.trial)} hint="en prueba" />
         <KpiCard

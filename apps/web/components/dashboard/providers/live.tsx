@@ -352,21 +352,6 @@ export function LiveDataProvider({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, [currentUser, refreshOrders]);
 
-  useEffect(() => {
-    if (!currentUser?.empresaId) return;
-    return connectOrdersRealtime({
-      onOrderCreated: () => {
-        void refreshOrders();
-      },
-      onOrderUpdated: () => {
-        void refreshOrders();
-      },
-      onTableStatus: () => {
-        void refreshOrders();
-      },
-    });
-  }, [currentUser?.empresaId, refreshOrders]);
-
   /* ---------- Mesas y reservas reales (AYCDS-26) ---------- */
 
   const [liveTables, setLiveTables] = useState<Table[] | null>(null);
@@ -451,6 +436,24 @@ export function LiveDataProvider({ children }: { children: ReactNode }) {
     })();
     return () => controller.abort();
   }, [currentUser, refreshTables, refreshReservations]);
+
+  useEffect(() => {
+    if (!currentUser?.empresaId) return;
+    return connectOrdersRealtime({
+      onOrderCreated: () => {
+        void refreshOrders();
+        void refreshTables();
+      },
+      onOrderUpdated: () => {
+        void refreshOrders();
+        void refreshTables();
+      },
+      onTableStatus: () => {
+        void refreshOrders();
+        void refreshTables();
+      },
+    });
+  }, [currentUser?.empresaId, refreshOrders, refreshTables]);
 
   const demoOrders = useMemo(() => {
     if (!isGeneral) return ordersByBranch[activeBranchId] ?? [];

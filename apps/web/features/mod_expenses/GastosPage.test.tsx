@@ -5,6 +5,9 @@ const estado = vi.hoisted(() => ({
   expenses: [] as unknown[],
   setExpenses: () => {},
   notify: () => {},
+  currentUser: null,
+  activeBranch: { id: 's-1', name: 'Miraflores' },
+  isGeneral: false,
 }));
 
 vi.mock('@/components/dashboard/providers/session', async (importOriginal) => ({

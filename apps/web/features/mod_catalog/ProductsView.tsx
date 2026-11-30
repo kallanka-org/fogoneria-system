@@ -181,13 +181,13 @@ export function ProductsView({
                 <span className="text-nav">{p.sku}</span>
               </TD>
               <TD tone="strong">{p.nombre}</TD>
-              <TD>
-                <span className="bg-primary/[0.05] px-2.5 py-1 rounded-md text-xs font-medium text-ink-600">
+              <TD nowrap>
+                <span className="inline-block whitespace-nowrap bg-primary/[0.05] px-2.5 py-1 rounded-md text-xs font-medium text-ink-600">
                   {nombreDeCategoria(p.categoriaId)}
                 </span>
               </TD>
               <TD tone="strong" nowrap className="tnum">
-                ${precioDe(p.id).toFixed(2)}
+                S/ {precioDe(p.id).toFixed(2)}
               </TD>
               <TD>
                 <span className="text-nav">

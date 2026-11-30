@@ -7,13 +7,20 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '../../common/decorators/public.decorator.js';
+import {
+  PublicClubJoinRateLimitGuard,
+  PublicClubReadRateLimitGuard,
+} from '../../common/guards/public-club-rate-limit.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CrmService } from './crm.service.js';
 import {
   AdjustPointsDto,
   CreateCustomerDto,
+  JoinPublicClubDto,
   ListCustomersQueryDto,
   ListPointsQueryDto,
   UpdateCustomerDto,
@@ -101,5 +108,24 @@ export class CrmController {
   @ApiOperation({ summary: 'Ajusta puntos por sol y umbrales de segmento' })
   updateConfig(@Body() dto: UpdateLoyaltyConfigDto) {
     return this.crmService.updateConfig(dto);
+  }
+
+  @Public()
+  @UseGuards(PublicClubReadRateLimitGuard)
+  @Get('public/:empresaId')
+  @ApiOperation({ summary: 'Información pública del club de fidelización para QR de mesa' })
+  publicClub(@Param('empresaId', ParseUUIDPipe) empresaId: string) {
+    return this.crmService.getPublicClub(empresaId);
+  }
+
+  @Public()
+  @UseGuards(PublicClubJoinRateLimitGuard)
+  @Post('public/:empresaId/join')
+  @ApiOperation({ summary: 'Auto-afiliación pública de un comensal vía QR de mesa' })
+  joinPublicClub(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: JoinPublicClubDto,
+  ) {
+    return this.crmService.joinPublicClub(empresaId, dto);
   }
 }

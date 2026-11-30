@@ -4,7 +4,7 @@
  */
 
 export type EstadoAsistencia = 'PRESENTE' | 'TARDANZA' | 'FALTA' | 'DESCANSO';
-export type BloqueTurno = 'MANANA' | 'TARDE' | 'NOCHE';
+export type BloqueTurno = 'MANANA' | 'TARDE' | 'NOCHE' | 'DESCANSO';
 export type EstadoPozo = 'CALCULADO' | 'REPARTIDO';
 
 export type Empleado = {
@@ -13,6 +13,16 @@ export type Empleado = {
   sucursalId: string;
   activo: boolean;
   rol: string | null;
+  rolId?: string | null;
+  enTurno?: boolean;
+};
+
+export type RolEmpresa = {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  activo: boolean;
+  empleadosCount: number;
 };
 
 export type Asistencia = {
@@ -30,6 +40,7 @@ export type Turno = {
   id: string;
   empleadoId: string;
   empleado: string;
+  rol?: string | null;
   fecha: string;
   bloque: BloqueTurno;
 };
@@ -40,6 +51,53 @@ export type PozoPropina = {
   total: number;
   beneficiarios: number;
   estado: EstadoPozo;
+};
+
+export type RepartoPropina = {
+  empleadoId: string;
+  empleado: string;
+  monto: number;
+  presente: boolean;
+};
+
+export type PozoPropinaDetalle = PozoPropina & {
+  repartos: RepartoPropina[];
+};
+
+export type PropinaPorTrabajador = {
+  meseroId: string | null;
+  nombre: string;
+  monto: number;
+  ordenes: number;
+};
+
+export type PropinasDiaResumen = {
+  fecha: string;
+  total: number;
+  items: PropinaPorTrabajador[];
+};
+
+export type CrearEmpleadoInput = {
+  nombre: string;
+  rolId: string;
+  sucursalId?: string;
+};
+
+export type ActualizarEmpleadoInput = {
+  nombre?: string;
+  rolId?: string;
+  activo?: boolean;
+};
+
+export type CrearRolInput = {
+  nombre: string;
+  descripcion?: string;
+};
+
+export type ActualizarRolInput = {
+  nombre?: string;
+  descripcion?: string;
+  activo?: boolean;
 };
 
 export type MarcacionInput = {
@@ -65,7 +123,12 @@ export const ESTADOS_ASISTENCIA: readonly EstadoAsistencia[] = [
   'DESCANSO',
 ];
 
-export const BLOQUES_TURNO: readonly BloqueTurno[] = ['MANANA', 'TARDE', 'NOCHE'];
+export const BLOQUES_TURNO: readonly BloqueTurno[] = [
+  'MANANA',
+  'TARDE',
+  'NOCHE',
+  'DESCANSO',
+];
 
 export function isEstadoAsistencia(value: string): value is EstadoAsistencia {
   return (ESTADOS_ASISTENCIA as readonly string[]).includes(value);
@@ -101,5 +164,14 @@ export function etiquetaAsistencia(estado: EstadoAsistencia): string {
 
 /** Etiqueta del bloque de turno. */
 export function etiquetaBloque(bloque: BloqueTurno): string {
-  return bloque === 'MANANA' ? 'Mañana' : bloque === 'TARDE' ? 'Tarde' : 'Noche';
+  switch (bloque) {
+    case 'MANANA':
+      return 'Mañana';
+    case 'TARDE':
+      return 'Tarde';
+    case 'NOCHE':
+      return 'Noche';
+    case 'DESCANSO':
+      return 'Descanso';
+  }
 }

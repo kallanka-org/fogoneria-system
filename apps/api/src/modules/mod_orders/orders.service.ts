@@ -236,6 +236,9 @@ export class OrdersService extends TenantScopedService {
     if (mesa?.estado === 'MANTENIMIENTO') {
       throw new ConflictException('La mesa está en mantenimiento');
     }
+    if (mesa?.estado === 'RESERVADA') {
+      throw new ConflictException('La mesa está reservada y no se puede utilizar');
+    }
 
     const { listaId, items } = await this.priceItems(dto.items, dto.listaPrecioId ?? null);
 
@@ -507,12 +510,76 @@ export class OrdersService extends TenantScopedService {
       );
     }
 
+    const allOpcionIds = [
+      ...new Set(items.flatMap((item) => item.opcionIds ?? [])),
+    ];
+    const gruposPorPlato = new Map<string, Set<string>>();
+    if (allOpcionIds.length > 0 && platoIds.length > 0) {
+      const filas = await this.prisma.scoped.platos_grupos_modificadores.findMany({
+        where: {
+          plato_id: { in: platoIds },
+          grupos_modificadores: { activo: true, deleted_at: null },
+        },
+        select: { plato_id: true, grupo_id: true },
+      });
+      for (const fila of filas) {
+        const set = gruposPorPlato.get(fila.plato_id) ?? new Set<string>();
+        set.add(fila.grupo_id);
+        gruposPorPlato.set(fila.plato_id, set);
+      }
+    }
+    const opciones =
+      allOpcionIds.length > 0
+        ? await this.prisma.scoped.opciones_modificadores.findMany({
+            where: {
+              id: { in: allOpcionIds },
+              grupos_modificadores: { activo: true, deleted_at: null },
+            },
+            select: { id: true, precio_extra: true, grupo_id: true },
+          })
+        : [];
+    const opcionPorId = new Map(opciones.map((op) => [op.id, op]));
+
     const priced = items.map((item) => {
+      if (item.tipo === 'COMBO' && (item.opcionIds?.length ?? 0) > 0) {
+        throw new BadRequestException('Los combos no admiten modificadores');
+      }
+      const uniqueOpciones = [...new Set(item.opcionIds ?? [])].map((opId) => {
+        const found = opcionPorId.get(opId);
+        if (!found) {
+          throw new BadRequestException('Opción de modificador no encontrada');
+        }
+        return found;
+      });
+      const extras = round2(
+        uniqueOpciones.reduce((s, op) => s + Number(op.precio_extra), 0),
+      );
+      const modsCreate =
+        uniqueOpciones.length > 0
+          ? {
+              detalles_orden_modificadores: {
+                create: uniqueOpciones.map((op) => ({
+                  opcion_id: op.id,
+                  precio_extra: round2(Number(op.precio_extra)),
+                })),
+              },
+            }
+          : {};
+
       if (item.tipo === 'PLATO') {
         const plato = platoPorId.get(item.platoId as string);
         if (!plato) throw new NotFoundException('Plato no encontrado');
         if (!plato.activo) {
           throw new BadRequestException(`El plato ${plato.nombre} está inactivo`);
+        }
+
+        const gruposPermitidos = gruposPorPlato.get(plato.id);
+        for (const opcion of uniqueOpciones) {
+          if (!gruposPermitidos?.has(opcion.grupo_id)) {
+            throw new BadRequestException(
+              `La opción de modificador no corresponde al plato ${plato.nombre}`,
+            );
+          }
         }
 
         const precio = precioPorPlato.get(plato.id);
@@ -522,14 +589,16 @@ export class OrdersService extends TenantScopedService {
           );
         }
 
+        const unitario = round2(precio + extras);
         return {
           tipo: item.tipo,
           plato_id: plato.id,
           combo_id: null,
           cantidad: item.cantidad,
-          precio_unitario: precio,
-          subtotal: round2(item.cantidad * precio),
+          precio_unitario: unitario,
+          subtotal: round2(item.cantidad * unitario),
           notas: item.notas ?? null,
+          ...modsCreate,
         };
       }
 
@@ -539,7 +608,7 @@ export class OrdersService extends TenantScopedService {
         throw new BadRequestException(`El combo ${combo.nombre} está inactivo`);
       }
 
-      const precio = round2(Number(combo.precio_fijo));
+      const precio = round2(Number(combo.precio_fijo) + extras);
       return {
         tipo: item.tipo,
         plato_id: null,
@@ -548,6 +617,7 @@ export class OrdersService extends TenantScopedService {
         precio_unitario: precio,
         subtotal: round2(item.cantidad * precio),
         notas: item.notas ?? null,
+        ...modsCreate,
       };
     });
 

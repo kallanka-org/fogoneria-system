@@ -37,6 +37,7 @@ export class ReceiptsController {
   }
 
   @Post()
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL', 'CAJERO', 'MESERO')
   @HttpCode(201)
   @ApiOperation({ summary: 'Emite el comprobante de una comanda pagada' })
   create(@Body() dto: CreateReceiptDto) {
@@ -44,6 +45,7 @@ export class ReceiptsController {
   }
 
   @Post(':id/void')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
   @HttpCode(200)
   @ApiOperation({ summary: 'Anula el comprobante (la reversión la hace la base)' })
   void(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VoidReceiptDto) {

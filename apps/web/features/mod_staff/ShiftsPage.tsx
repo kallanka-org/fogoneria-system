@@ -15,6 +15,7 @@ const tonoBloque: Record<BloqueTurno, 'neutral' | 'warning' | 'dark'> = {
   MANANA: 'neutral',
   TARDE: 'warning',
   NOCHE: 'dark',
+  DESCANSO: 'neutral',
 };
 
 /** Planificador de turnos del módulo RRHH. */
@@ -58,6 +59,7 @@ function ShiftsLive() {
                 <option value="MANANA">Mañana</option>
                 <option value="TARDE">Tarde</option>
                 <option value="NOCHE">Noche</option>
+                <option value="DESCANSO">Descanso</option>
               </Select>
             </Field>
             <Button disabled={!seleccionado} onClick={() => void asignar(seleccionado, bloque)}>
@@ -92,7 +94,12 @@ function ShiftsLive() {
           ) : (
             turnos.map((turno) => (
               <TR key={turno.id}>
-                <TD tone="strong">{turno.empleado || '—'}</TD>
+                <TD tone="strong">
+                  {turno.empleado || '—'}
+                  {turno.rol && (
+                    <span className="ml-2 text-xs font-medium text-ink-400">{turno.rol}</span>
+                  )}
+                </TD>
                 <TD>
                   <Badge tone={tonoBloque[turno.bloque]} dot>
                     {etiquetaBloque(turno.bloque)}

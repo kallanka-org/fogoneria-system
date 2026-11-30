@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Moon, Sun } from "lucide-react";
+import { ArrowLeft, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme";
 import { ROLE_LABEL } from "@/lib/auth";
 import { featureModules } from "@/features/registry";
@@ -26,6 +27,24 @@ function titleFor(pathname: string) {
   return navPrefix?.label ?? "Panel";
 }
 
+function parentFor(pathname: string): { label: string; href: string } | null {
+  const modMatch = pathname.match(/^(\/app\/modulos\/[^/]+)\/.+$/);
+  if (modMatch) {
+    const parentHref = modMatch[1]!;
+    return { label: titleFor(parentHref), href: parentHref };
+  }
+  if (pathname.startsWith("/app/productos/platos/")) {
+    return { label: "Platos", href: "/app/productos/platos" };
+  }
+  if (pathname.startsWith("/app/productos/")) {
+    return { label: "Productos", href: "/app/productos" };
+  }
+  if (pathname.startsWith("/app/mesas/")) {
+    return { label: "Mapa de mesas", href: "/app/mesas" };
+  }
+  return null;
+}
+
 export function AppTopBar() {
   const pathname = usePathname();
   const router = useRouter();
@@ -35,10 +54,21 @@ export function AppTopBar() {
   const { theme, toggle } = useTheme();
   const [profileOpen, setProfileOpen] = useState(false);
   const [pendingReset, setPendingReset] = useState(false);
+  const parent = parentFor(pathname);
 
   return (
     <header className="min-h-16 bg-surface border-b border-ink-900/10 flex items-center gap-3 px-4 sm:px-6 py-2 shrink-0">
-      <h1 className="text-sm font-medium text-ink-900 whitespace-nowrap">
+      {parent && (
+        <Link
+          href={parent.href}
+          aria-label={`Volver a ${parent.label}`}
+          className="inline-flex items-center gap-1.5 rounded-full border border-ink-900/15 bg-surface px-3 py-1 text-xs font-medium text-ink-600 hover:border-primary/40 hover:text-primary transition-colors whitespace-nowrap"
+        >
+          <ArrowLeft size={13} />
+          {parent.label}
+        </Link>
+      )}
+      <h1 className="text-md font-medium text-ink-900 whitespace-nowrap">
         {titleFor(pathname)}
       </h1>
 
@@ -93,17 +123,18 @@ export function AppTopBar() {
                 <div className="border-t border-ink-900/[0.06] my-1" />
               </>
             )}
-            <div className="border-t border-ink-900/[0.06] my-1" />
-            <button
-              type="button"
-              className="w-full text-left px-4 py-2 text-sm text-ink-600 hover:bg-primary-hover/[0.04] cursor-pointer"
-              onClick={() => {
-                setProfileOpen(false);
-                setPendingReset(true);
-              }}
-            >
-              Reiniciar datos demo
-            </button>
+            {!currentUser?.empresaId && (
+              <button
+                type="button"
+                className="w-full text-left px-4 py-2 text-sm text-ink-600 hover:bg-primary-hover/[0.04] cursor-pointer"
+                onClick={() => {
+                  setProfileOpen(false);
+                  setPendingReset(true);
+                }}
+              >
+                Reiniciar datos demo
+              </button>
+            )}
             <button
               type="button"
               className="w-full text-left px-4 py-2 text-sm text-ink-900 hover:bg-primary-hover/[0.04] cursor-pointer"

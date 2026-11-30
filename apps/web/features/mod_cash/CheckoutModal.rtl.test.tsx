@@ -131,7 +131,7 @@ describe('CheckoutModal', () => {
   it('cobra el total con un pago simple', () => {
     const onClose = vi.fn();
     render(<CheckoutModal account={cuenta} onClose={onClose} />);
-    fireEvent.click(screen.getByRole('button', { name: /^Cobrar \$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cobrar S\// }));
     expect(estado.checkoutAccount).toHaveBeenCalledWith(
       expect.objectContaining({ accountId: 'acc-1', payments: [{ method: 'Efectivo', amount: 49.8 }] }),
     );
@@ -146,7 +146,7 @@ describe('CheckoutModal', () => {
     fireEvent.change(combos[1]!, { target: { value: '1' } });
     fireEvent.change(screen.getAllByPlaceholderText('0.00')[0]!, { target: { value: '5' } });
     fireEvent.click(screen.getByText('Completar pendiente'));
-    fireEvent.click(screen.getByRole('button', { name: /^Cobrar \$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cobrar S\// }));
     expect(estado.checkoutAccount).toHaveBeenCalledWith(
       expect.objectContaining({ couponCode: 'BURGER10', customerId: 1, tip: 5 }),
     );
@@ -156,7 +156,7 @@ describe('CheckoutModal', () => {
     render(<CheckoutModal account={cuenta} onClose={() => {}} />);
     const combos = screen.getAllByRole('combobox');
     fireEvent.change(combos[2]!, { target: { value: '01' } });
-    expect((screen.getByRole('button', { name: /^Cobrar \$/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /^Cobrar S\// }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('cancelar cierra sin cobrar', () => {

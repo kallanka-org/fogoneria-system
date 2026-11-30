@@ -41,7 +41,7 @@ El esquema vive en `prisma/schema/`: `core.prisma` (generator, datasource, tenan
 | `db:validate` | Valida `prisma/schema/` (multi-archivo por módulo) |
 | `db:deploy` | Aplica migraciones pendientes (CI/producción) |
 | `db:migrate` | Crea una migración en desarrollo |
-| `db:seed` | Carga los datos demo (idempotente) |
+| `db:seed` | Carga catálogo y maestros demo (sin filas transaccionales) |
 | `db:reset` | Borra y recrea la base; vuelve a migrar y sembrar |
 | `db:studio` | Abre Prisma Studio |
 

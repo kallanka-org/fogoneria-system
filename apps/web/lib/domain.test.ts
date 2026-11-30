@@ -68,8 +68,8 @@ afterEach(() => {
 
 describe('formatos de dinero y fecha', () => {
   it('formatea importes con dos decimales', () => {
-    expect(fmtMoney(24.9)).toBe('$24.90');
-    expect(fmtMoney(0)).toBe('$0.00');
+    expect(fmtMoney(24.9)).toBe('S/ 24.90');
+    expect(fmtMoney(0)).toBe('S/ 0.00');
   });
 
   it('saluda con Hoy/Ayer y cae a fecha corta', () => {

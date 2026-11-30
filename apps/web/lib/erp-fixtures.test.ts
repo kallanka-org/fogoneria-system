@@ -65,7 +65,7 @@ describe('maestros demo del ERP', () => {
       expect(cliente.points).toBeGreaterThanOrEqual(0);
     }
     for (const gasto of initialExpenses) {
-      expect(gasto.amount).toMatch(/^\$/);
+      expect(gasto.amount).toMatch(/^S\/\s/);
       expect(expenseCategories).toContain(gasto.category);
     }
     for (const recibo of initialReceipts) {
@@ -102,7 +102,7 @@ describe('maestros demo del ERP', () => {
 describe('fixtures del dashboard y demos', () => {
   it('tickets y pagos del plan', () => {
     expect(initialTickets.length).toBeGreaterThan(0);
-    expect(initialPayments[0].amount).toMatch(/^\$/);
+    expect(initialPayments[0].amount).toMatch(/^S\/\s/);
     expect(services.length).toBeGreaterThan(0);
     expect(dataVisitas.length).toBe(dataReservas.length);
   });

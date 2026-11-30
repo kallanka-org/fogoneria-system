@@ -18,8 +18,8 @@ export function PlanModal({
   setSelectedPlan: (p: string) => void;
 }) {
   const plans = [
-    { id: "basico", name: "Plan Básico", price: "$40", desc: "Carta digital QR sin sitio web completo. Ideal para locales pequeños." },
-    { id: "profesional", name: "Plan Profesional", price: "$70", desc: "Landing page completa, dominio propio y gestión por nuestro equipo." },
+    { id: "basico", name: "Plan Básico", price: "S/ 40", desc: "Carta digital QR sin sitio web completo. Ideal para locales pequeños." },
+    { id: "profesional", name: "Plan Profesional", price: "S/ 70", desc: "Landing page completa, dominio propio y gestión por nuestro equipo." },
   ];
 
   return (

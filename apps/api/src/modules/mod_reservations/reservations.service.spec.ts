@@ -62,7 +62,7 @@ const baseDto = {
   mesaId: 'm1',
   clienteNombre: 'Familia Rojas',
   nroComensales: 4,
-  fechaHora: '2026-10-27T20:00:00-05:00',
+  fechaHora: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
 };
 
 describe('ReservationsService', () => {
@@ -98,6 +98,15 @@ describe('ReservationsService', () => {
       where: { id: 'm1' },
       data: { estado: 'RESERVADA' },
     });
+  });
+
+  it('no bloquea la mesa si la reserva es futura', async () => {
+    prisma.scoped.reservas.create.mockResolvedValue({ id: 'r2', codigo: 'RSV-FUTURA' });
+    const { service } = buildService(prisma);
+
+    await service.create({ ...baseDto, fechaHora: '2030-01-01T20:00:00-05:00' });
+
+    expect(prisma.scoped.mesas.updateMany).not.toHaveBeenCalled();
   });
 
   it('rechaza la reserva si supera la capacidad de la mesa', async () => {

@@ -226,7 +226,7 @@ describe('MovementsPage', () => {
     });
     render(<MovementsPage />);
     await waitFor(() => expect(api.movimientos).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText(/Semáforo:/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Semáforo actual:/)).toBeTruthy());
     expect(screen.getByText('Lomo')).toBeTruthy();
     expect(screen.getByText('Receta')).toBeTruthy();
   });
@@ -236,6 +236,6 @@ describe('MovementsPage', () => {
     api.movimientos.mockRejectedValue(new Error('Kardex caído'));
     render(<MovementsPage />);
     await waitFor(() => expect(api.movimientos).toHaveBeenCalled());
-    expect(screen.queryByText(/Semáforo:/)).toBeNull();
+    expect(screen.queryByText(/Semáforo actual:/)).toBeNull();
   });
 });

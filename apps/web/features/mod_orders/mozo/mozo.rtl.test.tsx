@@ -196,21 +196,29 @@ describe('AccountPanel', () => {
     expect(estado.sendToKitchen).toHaveBeenCalledWith('acc-1');
   });
 
-  it('cobra y libera la mesa', () => {
+  it('cobra y libera la mesa con propina opcional', () => {
     const onBack = vi.fn();
     render(<AccountPanel account={cuenta as never} onBack={onBack} />);
     fireEvent.click(screen.getByText('Cobrar y liberar mesa'));
+    fireEvent.click(screen.getByText('S/ 10'));
+    fireEvent.click(screen.getByRole('button', { name: /^Cobrar S\// }));
     expect(estado.checkoutAccount).toHaveBeenCalledWith(
-      expect.objectContaining({ accountId: 'acc-1', receiptType: '03' }),
+      expect.objectContaining({ accountId: 'acc-1', receiptType: '03', tip: 10 }),
     );
     expect(onBack).toHaveBeenCalled();
   });
 
   it('anula la cuenta tras confirmar', () => {
-    render(<AccountPanel account={cuenta as never} onBack={() => {}} />);
-    fireEvent.click(screen.getByText('Anular cuenta'));
-    fireEvent.click(screen.getAllByText('Anular cuenta').at(-1)!);
-    expect(estado.annulAccount).toHaveBeenCalledWith('acc-1', expect.any(String));
+    const original = estado.currentUser;
+    estado.currentUser = { ...original, role: 'sucursal' };
+    try {
+      render(<AccountPanel account={cuenta as never} onBack={() => {}} />);
+      fireEvent.click(screen.getByText('Anular cuenta'));
+      fireEvent.click(screen.getByText('Sí, anular cuenta'));
+      expect(estado.annulAccount).toHaveBeenCalledWith('acc-1', expect.any(String));
+    } finally {
+      estado.currentUser = original;
+    }
   });
 });
 

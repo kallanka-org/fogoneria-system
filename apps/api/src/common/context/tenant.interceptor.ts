@@ -1,5 +1,6 @@
 ﻿import { defer, from, lastValueFrom, type Observable } from 'rxjs';
 import {
+  ForbiddenException,
   Injectable,
   type CallHandler,
   type ExecutionContext,
@@ -8,6 +9,8 @@ import {
 import { TenantContextService } from './tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthenticatedUser } from '../types/authenticated-user.js';
+
+const BLOCKED_TENANT_STATES = new Set(['SUSPENDED', 'EXPIRED', 'LEAD', 'NO_CALIFICADO']);
 
 /**
  * Publica el tenant del JWT en AsyncLocalStorage para todo el request.
@@ -42,7 +45,27 @@ export class TenantContextInterceptor implements NestInterceptor {
 
     return defer(() =>
       from(
-        this.prisma.runWithTenant(tenant, () => lastValueFrom(next.handle())),
+        this.prisma.runWithTenant(tenant, async () => {
+          if (
+            !tenant.bypass &&
+            tenant.empresaId &&
+            typeof this.prisma.raw?.empresas?.findFirst === 'function'
+          ) {
+            const empresa = await this.prisma.raw.empresas.findFirst({
+              where: { id: tenant.empresaId, deleted_at: null },
+              select: { estado: true },
+            });
+            if (!empresa) {
+              throw new ForbiddenException('La empresa de tu sesión no está disponible.');
+            }
+            if (BLOCKED_TENANT_STATES.has(empresa.estado)) {
+              throw new ForbiddenException(
+                'La cuenta de tu empresa está suspendida o expirada.',
+              );
+            }
+          }
+          return lastValueFrom(next.handle());
+        }),
       ),
     );
   }

@@ -59,3 +59,5 @@ Reglas:
 
 1. Test de integración con reloj simulado.
 2. Documentar `BILLING_GRACE_DAYS` en `.env.example` si se hace configurable.
+
+- **Actualización (2026-11-28)**: unificado el símbolo de moneda a soles (`S/`) en `BillingSummary`.

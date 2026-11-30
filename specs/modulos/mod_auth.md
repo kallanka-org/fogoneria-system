@@ -76,3 +76,5 @@ Reglas:
 
 1. Definir política de rotación de secretos y de la contraseña demo del seed.
 2. Evaluar refresh token explícito si se requiere sesión > 8 h.
+
+- **Actualización (2026-11-28)**: retirado el aviso de Términos y Condiciones del formulario `LoginPage`.

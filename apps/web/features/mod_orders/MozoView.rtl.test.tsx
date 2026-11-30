@@ -282,6 +282,21 @@ describe('MozoView con sesión', () => {
     );
   });
 
+  it('deshabilita mesas reservadas en el desplegable e indica que no están disponibles', async () => {
+    mesas.listTables.mockResolvedValue([
+      { id: 't-1', numero: '7', zona: 'Terraza', estado: 'LIBRE', capacidad: 4, forma: 'RECTANGULAR' },
+      { id: 't-2', numero: '8', zona: 'Salón', estado: 'RESERVADA', capacidad: 4, forma: 'RECTANGULAR' },
+    ]);
+    render(<MozoView />);
+    fireEvent.click(screen.getByText('+ Nueva cuenta'));
+    const reservada = await screen.findByRole('option', {
+      name: 'Mesa 8 · Salón · reservada (no disponible)',
+    });
+    expect((reservada as HTMLOptionElement).disabled).toBe(true);
+    const libre = screen.getByRole('option', { name: 'Mesa 7 · Terraza · libre' });
+    expect((libre as HTMLOptionElement).disabled).toBe(false);
+  });
+
   it('cae al role sin permiso de apertura', () => {
     estado.currentUser = { id: 'u-2', name: 'Chef', role: 'cocina', empresaId: 'e-1' };
     vivo.status = 'reconnecting';

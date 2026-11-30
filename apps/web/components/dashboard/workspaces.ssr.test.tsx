@@ -110,28 +110,28 @@ vi.mock('@/components/dashboard/summaries/ModuleSummary', () => ({
   ),
 }));
 vi.mock('@/components/dashboard/summaries/charts', () => ({ MiniBars: () => null }));
+vi.mock('@/components/dashboard/salon/BookingsModule', () => ({
+  BookingsModule: ({ view }: { view: string }) => <div data-bookings-view={view}>agenda-interactiva</div>,
+}));
 
 import { BookingsWorkspace } from '@/features/mod_reservations';
 import { CartaVirtualView } from '@/features/mod_catalog';
 import { StaffWorkspace } from '@/features/mod_staff';
 
 describe('BookingsWorkspace', () => {
-  it('calcula ocupación con mesas y muestra el maestro solo a sucursal', () => {
-    estado.tables = [{ status: 'ocupada' }, { status: 'libre' }];
-    estado.reservations = [{ id: 'r-1' }];
+  it('muestra la agenda interactiva y el maestro de mesas solo a sucursal', () => {
     estado.currentUser = { role: 'sucursal' };
     const html = renderToStaticMarkup(<BookingsWorkspace />);
-    expect(html).toContain('50%');
+    expect(html).toContain('agenda-interactiva');
+    expect(html).toContain('Mapa de mesas');
     expect(html).toContain('Maestro de mesas');
-    expect(html).toContain('Reservas hoy');
   });
 
-  it('no divide por cero y oculta el maestro al admin', () => {
-    estado.tables = [];
-    estado.reservations = [];
+  it('oculta el maestro de mesas al admin', () => {
     estado.currentUser = { role: 'admin' };
     const html = renderToStaticMarkup(<BookingsWorkspace />);
-    expect(html).toContain('0%');
+    expect(html).toContain('agenda-interactiva');
+    expect(html).toContain('Mapa de mesas');
     expect(html).not.toContain('Maestro de mesas');
   });
 });

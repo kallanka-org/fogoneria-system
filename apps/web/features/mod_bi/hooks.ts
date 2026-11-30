@@ -2,17 +2,19 @@
 
 /**
  * Datos de la vista de analíticas (AYCDS-45): P&L, serie diaria, ranking de
- * platos y cobros por método, en una sola carga y con el rango de 7 días de
- * Lima. Sin sesión no se llama a la API: la página cae al demo del provider.
+ * platos, cobros por método e indicadores extendidos (horas pico, categorías,
+ * canales, gastos por categoría, meseros y mermas).
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   DIAS_VISTA_BI,
+  type BiInsights,
   type CobroMetodo,
   type Pnl,
   type PnlDia,
   type PlatoTop,
+  type RangoBi,
 } from '@fogoneria/contracts/mod_bi';
 import { useSession } from '@/components/dashboard/providers/session';
 import { biApi, rangoVista } from './api';
@@ -22,45 +24,76 @@ export type BiData = {
   serie: PnlDia[];
   platos: PlatoTop[];
   metodos: CobroMetodo[];
+  insights: BiInsights | null;
 };
 
-const VACIO: BiData = { pnl: null, serie: [], platos: [], metodos: [] };
+const VACIO: BiData = {
+  pnl: null,
+  serie: [],
+  platos: [],
+  metodos: [],
+  insights: null,
+};
 
 function mensaje(error: unknown): string {
   return error instanceof Error ? error.message : 'No se pudieron cargar las analíticas.';
 }
 
-export function useBi(dias: number = DIAS_VISTA_BI) {
+export type UseBiInput = number | RangoBi;
+
+export function useBi(input: UseBiInput = DIAS_VISTA_BI, branchId?: string | null) {
   const { hasSession } = useSession();
   const [datos, setDatos] = useState<BiData>(VACIO);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isNumber = typeof input === 'number';
+  const dias = isNumber ? input : DIAS_VISTA_BI;
+  const desdeParam = isNumber ? undefined : input.desde;
+  const hastaParam = isNumber ? undefined : input.hasta;
+  const sucursalParam = isNumber ? (branchId ?? undefined) : (input.sucursalId ?? undefined);
+
+  const refresh = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!hasSession) return;
+      const rango: RangoBi =
+        desdeParam && hastaParam
+          ? { desde: desdeParam, hasta: hastaParam, sucursalId: sucursalParam }
+          : { ...rangoVista(dias), sucursalId: sucursalParam };
+
+      setLoading(true);
+      try {
+        const [pnl, serie, platos, metodos, insights] = await Promise.all([
+          biApi.pnl(rango, signal),
+          biApi.serie(rango, signal),
+          biApi.platosTop({ ...rango, limit: 10 }, signal),
+          biApi.cobrosPorMetodo(rango, signal),
+          biApi.insights ? biApi.insights(rango, signal).catch(() => null) : Promise.resolve(null),
+        ]);
+        if (signal?.aborted) return;
+        setDatos({ pnl, serie, platos, metodos, insights });
+        setError(null);
+      } catch (problema: unknown) {
+        if (signal?.aborted) return;
+        setError(mensaje(problema));
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [hasSession, dias, desdeParam, hastaParam, sucursalParam],
+  );
 
   useEffect(() => {
     if (!hasSession) return;
     const controller = new AbortController();
-    const rango = rangoVista(dias);
-    // Diferido al siguiente tick: el efecto no debe disparar renders en cascada.
     const timer = setTimeout(() => {
-      Promise.all([
-        biApi.pnl(rango, controller.signal),
-        biApi.serie(rango, controller.signal),
-        biApi.platosTop({ ...rango, limit: 5 }, controller.signal),
-        biApi.cobrosPorMetodo(rango, controller.signal),
-      ])
-        .then(([pnl, serie, platos, metodos]) => {
-          setDatos({ pnl, serie, platos, metodos });
-          setError(null);
-        })
-        .catch((problema: unknown) => {
-          if (controller.signal.aborted) return;
-          setError(mensaje(problema));
-        });
+      void refresh(controller.signal);
     }, 0);
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [hasSession, dias]);
+  }, [hasSession, refresh]);
 
-  return { ...datos, error };
+  return { ...datos, loading, error, refresh };
 }

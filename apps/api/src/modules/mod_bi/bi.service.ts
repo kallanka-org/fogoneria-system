@@ -124,22 +124,31 @@ export class BiService {
     };
   }
 
-  /** Platos más vendidos del rango, por unidades. */
+  /** Platos más vendidos del rango, por unidades, con costo y margen estimado. */
   async topDishes(query: TopDishesQueryDto) {
     const { desde, hasta, sucursalId } = this.rango(query);
     const limite = query.limit ?? 10;
 
     const filas = await this.cliente().$queryRawUnsafe<
-      { plato_id: string; sku: string | null; nombre: string; unidades: unknown; ingresos: unknown }[]
+      {
+        plato_id: string;
+        sku: string | null;
+        nombre: string;
+        unidades: unknown;
+        ingresos: unknown;
+        costo: unknown;
+      }[]
     >(
-      `SELECT plato_id, sku, nombre,
-              SUM(unidades) AS unidades,
-              SUM(ingresos) AS ingresos
-       FROM ${this.schema}.v_bi_platos_top
-       WHERE fecha BETWEEN $1::date AND $2::date
-         AND ($3::uuid IS NULL OR sucursal_id = $3::uuid)
-       GROUP BY plato_id, sku, nombre
-       ORDER BY SUM(unidades) DESC, SUM(ingresos) DESC
+      `SELECT t.plato_id, t.sku, t.nombre,
+              SUM(t.unidades) AS unidades,
+              SUM(t.ingresos) AS ingresos,
+              COALESCE(SUM(t.unidades) * MAX(p.costo_real), 0) AS costo
+       FROM ${this.schema}.v_bi_platos_top t
+       LEFT JOIN ${this.schema}.platos p ON p.id = t.plato_id
+       WHERE t.fecha BETWEEN $1::date AND $2::date
+         AND ($3::uuid IS NULL OR t.sucursal_id = $3::uuid)
+       GROUP BY t.plato_id, t.sku, t.nombre
+       ORDER BY SUM(t.unidades) DESC, SUM(t.ingresos) DESC
        LIMIT $4`,
       desde,
       hasta,
@@ -151,13 +160,18 @@ export class BiService {
       desde,
       hasta,
       sucursalId: sucursalId ?? null,
-      items: filas.map((fila) => ({
-        platoId: fila.plato_id,
-        sku: fila.sku,
-        nombre: fila.nombre,
-        unidades: Number(fila.unidades ?? 0),
-        ingresos: num(fila.ingresos),
-      })),
+      items: filas.map((fila) => {
+        const ingresos = num(fila.ingresos);
+        const costo = num(fila.costo);
+        return {
+          platoId: fila.plato_id,
+          sku: fila.sku,
+          nombre: fila.nombre,
+          unidades: Number(fila.unidades ?? 0),
+          ingresos,
+          ...(fila.costo !== undefined ? { costo, margen: num(ingresos - costo) } : {}),
+        };
+      }),
     };
   }
 
@@ -190,6 +204,174 @@ export class BiService {
         cobros: Number(fila.n_cobros ?? 0),
         monto: num(fila.monto),
       })),
+    };
+  }
+
+  /**
+   * Indicadores gastronómicos extendidos del rango:
+   * órdenes + ticket promedio, mermas de inventario, horas pico,
+   * ventas por categoría, ventas por canal, gastos por categoría y meseros.
+   */
+  async insights(query: RangoBiQueryDto) {
+    const { desde, hasta, sucursalId } = this.rango(query);
+    const db = this.cliente();
+
+    const [
+      resumenOrdenes,
+      mermasRows,
+      horasRows,
+      categoriasRows,
+      canalesRows,
+      gastosRows,
+      meserosRows,
+    ] = await Promise.all([
+      db.$queryRawUnsafe<{ n_ordenes: unknown; ventas: unknown }[]>(
+        `SELECT COALESCE(SUM(n_ordenes), 0) AS n_ordenes,
+                COALESCE(SUM(ventas), 0) AS ventas
+         FROM ${this.schema}.v_bi_ventas_dia
+         WHERE fecha BETWEEN $1::date AND $2::date
+           AND ($3::uuid IS NULL OR sucursal_id = $3::uuid)`,
+        desde,
+        hasta,
+        sucursalId,
+      ),
+      db.$queryRawUnsafe<{ mermas_costo: unknown }[]>(
+        `SELECT COALESCE(SUM(ABS(m.cantidad) * COALESCE(i.costo_promedio, 0)), 0) AS mermas_costo
+         FROM ${this.schema}.movimientos_inventario m
+         JOIN ${this.schema}.insumos i ON i.id = m.insumo_id
+         WHERE m.tipo = 'MERMA'
+           AND (m.created_at AT TIME ZONE 'America/Lima')::date BETWEEN $1::date AND $2::date
+           AND ($3::uuid IS NULL OR m.sucursal_id = $3::uuid)`,
+        desde,
+        hasta,
+        sucursalId,
+      ),
+      db.$queryRawUnsafe<{ hora: unknown; ordenes: unknown; ventas: unknown }[]>(
+        `SELECT EXTRACT(HOUR FROM (o.created_at AT TIME ZONE 'America/Lima'))::int AS hora,
+                COUNT(*)::int AS ordenes,
+                COALESCE(SUM(o.total), 0) AS ventas
+         FROM ${this.schema}.ordenes o
+         WHERE o.estado IN ('PAGADA', 'CERRADA')
+           AND (o.created_at AT TIME ZONE 'America/Lima')::date BETWEEN $1::date AND $2::date
+           AND ($3::uuid IS NULL OR o.sucursal_id = $3::uuid)
+         GROUP BY 1
+         ORDER BY 1 ASC`,
+        desde,
+        hasta,
+        sucursalId,
+      ),
+      db.$queryRawUnsafe<{ categoria: string; unidades: unknown; ingresos: unknown }[]>(
+        `SELECT c.nombre AS categoria,
+                COALESCE(SUM(d.cantidad), 0) AS unidades,
+                COALESCE(SUM(d.subtotal), 0) AS ingresos
+         FROM ${this.schema}.detalles_orden d
+         JOIN ${this.schema}.ordenes o ON o.id = d.orden_id
+         JOIN ${this.schema}.platos p ON p.id = d.plato_id
+         JOIN ${this.schema}.categorias c ON c.id = p.categoria_id
+         WHERE o.estado IN ('PAGADA', 'CERRADA')
+           AND (o.created_at AT TIME ZONE 'America/Lima')::date BETWEEN $1::date AND $2::date
+           AND ($3::uuid IS NULL OR o.sucursal_id = $3::uuid)
+         GROUP BY c.nombre
+         ORDER BY SUM(d.subtotal) DESC`,
+        desde,
+        hasta,
+        sucursalId,
+      ),
+      db.$queryRawUnsafe<{ canal: string; ordenes: unknown; ventas: unknown }[]>(
+        `SELECT o.origen::text AS canal,
+                COUNT(*)::int AS ordenes,
+                COALESCE(SUM(o.total), 0) AS ventas
+         FROM ${this.schema}.ordenes o
+         WHERE o.estado IN ('PAGADA', 'CERRADA')
+           AND (o.created_at AT TIME ZONE 'America/Lima')::date BETWEEN $1::date AND $2::date
+           AND ($3::uuid IS NULL OR o.sucursal_id = $3::uuid)
+         GROUP BY o.origen
+         ORDER BY SUM(o.total) DESC`,
+        desde,
+        hasta,
+        sucursalId,
+      ),
+      db.$queryRawUnsafe<{ categoria: string; monto: unknown }[]>(
+        `SELECT categoria::text AS categoria,
+                COALESCE(SUM(gastos), 0) AS monto
+         FROM ${this.schema}.v_bi_gastos_dia
+         WHERE fecha BETWEEN $1::date AND $2::date
+           AND ($3::uuid IS NULL OR sucursal_id = $3::uuid)
+         GROUP BY categoria
+         ORDER BY SUM(gastos) DESC`,
+        desde,
+        hasta,
+        sucursalId,
+      ),
+      db.$queryRawUnsafe<
+        {
+          mesero_id: string | null;
+          nombre: string | null;
+          ordenes: unknown;
+          ventas: unknown;
+          propinas: unknown;
+        }[]
+      >(
+        `SELECT o.mesero_id,
+                u.nombre,
+                COUNT(*)::int AS ordenes,
+                COALESCE(SUM(o.total), 0) AS ventas,
+                COALESCE(SUM(o.propina), 0) AS propinas
+         FROM ${this.schema}.ordenes o
+         LEFT JOIN ${this.schema}.usuarios u ON u.id = o.mesero_id
+         WHERE o.estado IN ('PAGADA', 'CERRADA')
+           AND (o.created_at AT TIME ZONE 'America/Lima')::date BETWEEN $1::date AND $2::date
+           AND ($3::uuid IS NULL OR o.sucursal_id = $3::uuid)
+         GROUP BY o.mesero_id, u.nombre
+         ORDER BY SUM(o.total) DESC`,
+        desde,
+        hasta,
+        sucursalId,
+      ),
+    ]);
+
+    const ordenes = Number(resumenOrdenes[0]?.n_ordenes ?? 0);
+    const ventasTotal = num(resumenOrdenes[0]?.ventas);
+    const ticketPromedio = ordenes > 0 ? num(ventasTotal / ordenes) : 0;
+
+    return {
+      desde,
+      hasta,
+      sucursalId: sucursalId ?? null,
+      ordenes,
+      ticketPromedio,
+      mermasCosto: num(mermasRows[0]?.mermas_costo),
+      porHora: horasRows.map((h) => ({
+        hora: Number(h.hora),
+        ordenes: Number(h.ordenes ?? 0),
+        ventas: num(h.ventas),
+      })),
+      porCategoria: categoriasRows.map((c) => ({
+        categoria: c.categoria,
+        unidades: Number(c.unidades ?? 0),
+        ingresos: num(c.ingresos),
+      })),
+      porCanal: canalesRows.map((c) => ({
+        canal: c.canal,
+        ordenes: Number(c.ordenes ?? 0),
+        ventas: num(c.ventas),
+      })),
+      gastosPorCategoria: gastosRows.map((g) => ({
+        categoria: g.categoria,
+        monto: num(g.monto),
+      })),
+      porMesero: meserosRows.map((m) => {
+        const nOrd = Number(m.ordenes ?? 0);
+        const vta = num(m.ventas);
+        return {
+          meseroId: m.mesero_id ?? null,
+          nombre: m.nombre ?? 'Sin mesero asignado',
+          ordenes: nOrd,
+          ventas: vta,
+          ticketPromedio: nOrd > 0 ? num(vta / nOrd) : 0,
+          propinas: num(m.propinas),
+        };
+      }),
     };
   }
 

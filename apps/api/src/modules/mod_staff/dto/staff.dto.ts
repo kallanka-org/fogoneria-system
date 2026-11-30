@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
@@ -8,6 +9,7 @@ import {
   IsUUID,
   Matches,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 import {
   bloque_turno,
@@ -25,6 +27,74 @@ export class SucursalQueryDto {
 
 export class ListEmployeesQueryDto extends SucursalQueryDto {
   @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  activo?: boolean;
+}
+
+export class CreateEmployeeDto extends SucursalQueryDto {
+  @ApiProperty({ example: 'Lucía Mendoza', maxLength: 120 })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  nombre!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  rolId!: string;
+}
+
+export class UpdateEmployeeDto {
+  @ApiPropertyOptional({ example: 'Lucía Mendoza', maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  nombre?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  rolId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  activo?: boolean;
+}
+
+export class CreateRoleDto {
+  @ApiProperty({ example: 'Parrillero', maxLength: 80 })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  nombre!: string;
+
+  @ApiPropertyOptional({ example: 'Encargado de brasas y cortes', maxLength: 240 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(240)
+  descripcion?: string;
+}
+
+export class UpdateRoleDto {
+  @ApiPropertyOptional({ maxLength: 80 })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  nombre?: string;
+
+  @ApiPropertyOptional({ maxLength: 240 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(240)
+  descripcion?: string;
+
+  @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
   activo?: boolean;

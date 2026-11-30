@@ -78,3 +78,5 @@ Reglas:
 
 1. Recordatorios y confirmación por canal externo (fuera del piloto).
 2. Validar aforo agregado si se permiten reservas sin mesa.
+
+- **Actualización (2026-11-28)**: `BookingsWorkspace` renderiza directamente el calendario/agenda interactiva de reservas.

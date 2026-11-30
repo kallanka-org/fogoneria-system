@@ -73,7 +73,7 @@ export function PriceListsView() {
     if (validarPrecio(price)) return;
     try {
       await fijarPrecio({ listaId: selected.id, platoId, precio: price });
-      notificar("Precio actualizado", `"${productName}" · $${price.toFixed(2)} en ${selected.nombre}.`);
+      notificar("Precio actualizado", `"${productName}" · S/ ${price.toFixed(2)} en ${selected.nombre}.`);
     } catch (error) {
       notificar("No se pudo guardar el precio", error instanceof Error ? error.message : "Error inesperado");
     }

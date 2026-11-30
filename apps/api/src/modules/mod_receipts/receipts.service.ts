@@ -92,6 +92,16 @@ export class ReceiptsService {
       );
     }
 
+    const anulado = await this.prisma.scoped.comprobantes.findFirst({
+      where: { orden_id: orden.id, estado: 'ANULADA' },
+      select: { id: true, serie_numero: true },
+    });
+    if (anulado) {
+      throw new ConflictException(
+        `La comanda ya fue reembolsada al anular ${anulado.serie_numero} y no puede volver a facturarse`,
+      );
+    }
+
     const serie = SERIE_POR_TIPO[dto.tipo];
     const serieNumero = await this.sequences.nextComprobante(empresaId, serie);
     const total = Number(orden.total);
@@ -112,10 +122,11 @@ export class ReceiptsService {
         },
       });
     } catch (error) {
-      // `uq_comp_empresa_serie`: dos emisiones a la vez no repiten número.
+      // `uq_comp_empresa_serie` / `uq_comprobantes_orden`: dos emisiones a la
+      // vez no repiten número ni crean un segundo comprobante para la orden.
       if (isUniqueViolation(error)) {
         throw new ConflictException(
-          'El número de comprobante ya existe: reintenta la emisión',
+          'La comanda ya tiene un comprobante emitido: reintenta la consulta',
         );
       }
       throw error;

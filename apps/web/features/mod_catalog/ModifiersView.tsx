@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -9,8 +9,6 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field, TextInput } from "@/components/ui/fields";
 import { Toolbar } from "@/components/ui/Toolbar";
-import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
-import { MiniBars } from "@/components/dashboard/summaries/charts";
 import { validarGrupoModificador } from "@fogoneria/contracts/mod_catalog";
 import { useCatalogo } from "./hooks";
 
@@ -103,19 +101,6 @@ export function ModifiersView() {
     }
   };
 
-  const summary = useMemo(() => {
-    const totalOptions = grupos.reduce((s, g) => s + g.opciones.length, 0);
-    return {
-      kpis: [
-        { label: "Grupos", value: String(grupos.length), hint: "tamaños, extras…" },
-        { label: "Opciones", value: String(totalOptions), hint: "en total" },
-        { label: "Obligatorios", value: String(grupos.filter((g) => g.obligatorio).length), hint: "requieren elección" },
-        { label: "En platos", value: String(platos.filter((p) => p.grupoIds.length > 0).length), hint: "con modificadores" },
-      ],
-      bars: grupos.slice(0, 6).map((g) => ({ name: g.nombre.slice(0, 10), v: g.opciones.length })),
-    };
-  }, [grupos, platos]);
-
   return (
     <div>
       {error && (
@@ -126,14 +111,6 @@ export function ModifiersView() {
       {cargando && grupos.length === 0 && (
         <p className="text-sm text-ink-400 mb-4">Cargando modificadores…</p>
       )}
-      <ModuleSummary
-        kpis={summary.kpis}
-        chartTitle="Opciones por grupo"
-        chartSubtitle="Cómo personaliza tu carta"
-        ariaLabel="Resumen de modificadores"
-      >
-        <MiniBars data={summary.bars} label="Opciones por grupo de modificadores" />
-      </ModuleSummary>
       <Toolbar
         left={
           <p className="text-sm text-ink-400">
@@ -192,7 +169,7 @@ export function ModifiersView() {
                     <span className="text-sm text-ink-900">{o.nombre}</span>
                     <span className="flex items-center gap-2">
                       <span className="text-nav text-ink-400 tnum">
-                        {o.extra === 0 ? "Sin adicional" : `+$${o.extra.toFixed(2)}`}
+                        {o.extra === 0 ? "Sin adicional" : `+S/ ${o.extra.toFixed(2)}`}
                       </span>
                       <button
                         type="button"
@@ -224,7 +201,7 @@ export function ModifiersView() {
                   onChange={(e) =>
                     setOptionDrafts({ ...optionDrafts, [g.id]: { ...draft, extra: e.target.value } })
                   }
-                  placeholder="+$"
+                  placeholder="+S/"
                   className="tnum"
                 />
                 <Button

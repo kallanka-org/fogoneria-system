@@ -63,7 +63,22 @@ export type ApiMovimiento = {
 
 export type ApiArqueo = Arqueo;
 
-export type ApiTurnoActual = { turno: ApiTurno; arqueo: ApiArqueo } | null;
+export type PropinaMesero = {
+  meseroId: string | null;
+  nombre: string;
+  monto: number;
+  ordenes: number;
+};
+
+export type ApiTurnoActual = {
+  turno: ApiTurno;
+  arqueo: ApiArqueo;
+  propinasPorMesero?: PropinaMesero[];
+} | null;
+
+export type TurnoCajaConPropinas =
+  | (NonNullable<TurnoCajaActual> & { propinasPorMesero: PropinaMesero[] })
+  | null;
 
 export type ApiMovimientoList = {
   items: ApiMovimiento[];
@@ -118,8 +133,19 @@ export function toMovimiento(raw: ApiMovimiento): MovimientoCaja {
 }
 
 /** `null` si la sucursal no tiene turno abierto. */
-export function turnoActualDesdeApi(raw: ApiTurnoActual): TurnoCajaActual {
-  return raw?.turno ? { turno: toTurno(raw.turno), arqueo: raw.arqueo } : null;
+export function turnoActualDesdeApi(raw: ApiTurnoActual): TurnoCajaConPropinas {
+  return raw?.turno
+    ? {
+        turno: toTurno(raw.turno),
+        arqueo: raw.arqueo,
+        propinasPorMesero: (raw.propinasPorMesero ?? []).map((p) => ({
+          meseroId: p.meseroId ?? null,
+          nombre: p.nombre,
+          monto: num(p.monto),
+          ordenes: Number(p.ordenes ?? 0),
+        })),
+      }
+    : null;
 }
 
 export function cobroDesdeApi(raw: ApiCobro): ResultadoCobro {
@@ -136,12 +162,12 @@ export function cobroDesdeApi(raw: ApiCobro): ResultadoCobro {
 }
 
 export const cajaApi = {
-  async getTurnoActual(signal?: AbortSignal): Promise<TurnoCajaActual> {
+  async getTurnoActual(signal?: AbortSignal): Promise<TurnoCajaConPropinas> {
     const raw = await cajaClient.get<ApiTurnoActual>('/cash/shifts/current', { signal });
     return turnoActualDesdeApi(raw);
   },
 
-  async abrirTurno(input: AperturaInput): Promise<TurnoCajaActual> {
+  async abrirTurno(input: AperturaInput): Promise<TurnoCajaConPropinas> {
     const raw = await cajaClient.post<ApiTurnoActual>('/cash/shifts', {
       fondoApertura: input.fondoApertura,
       ...(input.sucursalId ? { sucursalId: input.sucursalId } : {}),
@@ -210,6 +236,26 @@ export const cajaApi = {
       ...(input.propina !== undefined ? { propina: input.propina } : {}),
     });
     return cobroDesdeApi(raw);
+  },
+
+  /** Emite boleta o factura inmediatamente al completar el cobro en Caja. */
+  async emitirComprobante(input: {
+    ordenId: string;
+    tipo: 'BOLETA' | 'FACTURA';
+    clienteRef?: string;
+  }): Promise<{ serieNumero: string; tipo: string; total: number }> {
+    const raw = await cajaClient.post<{
+      comprobante: { serie_numero: string; tipo: string; total: string | number };
+    }>('/receipts', {
+      ordenId: input.ordenId,
+      tipo: input.tipo,
+      ...(input.clienteRef ? { clienteRef: input.clienteRef } : {}),
+    });
+    return {
+      serieNumero: raw.comprobante.serie_numero,
+      tipo: raw.comprobante.tipo,
+      total: num(raw.comprobante.total),
+    };
   },
 };
 

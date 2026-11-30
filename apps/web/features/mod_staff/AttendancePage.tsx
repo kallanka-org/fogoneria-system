@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { TextInput } from '@/components/ui/fields';
 import { TableCard, THead, TH, TR, TD } from '@/components/ui/data-table';
 import { useSession } from '@/components/dashboard/providers/session';
 import {
@@ -33,8 +34,19 @@ export function StaffAttendancePage() {
 }
 
 function AttendanceLive() {
-  const { empleados, asistencias, pozos, loading, error, marcar, calcularPozo, confirmarPozo } =
-    useAttendance();
+  const {
+    fecha,
+    setFecha,
+    empleados,
+    asistencias,
+    pozos,
+    loading,
+    error,
+    marcar,
+    marcarSalida,
+    calcularPozo,
+    confirmarPozo,
+  } = useAttendance();
 
   const porEmpleado = useMemo(() => {
     const mapa = new Map<string, Asistencia>();
@@ -56,7 +68,9 @@ function AttendanceLive() {
         </div>
         <div className="rounded-2xl border border-ink-900/10 p-4">
           <p className="text-xs text-ink-400">Pozo de propinas</p>
-          <p className="text-display font-medium tnum">{pozos[0] ? pozos[0].total.toFixed(2) : '—'}</p>
+          <p className="text-display font-medium tnum">
+            {pozos[0] ? `S/ ${pozos[0].total.toFixed(2)}` : '—'}
+          </p>
           <p className="text-xs text-ink-400">
             {pozos[0]
               ? `${pozos[0].beneficiarios} beneficiarios · ${pozos[0].estado.toLowerCase()}`
@@ -69,10 +83,19 @@ function AttendanceLive() {
 
       <TableCard
         header={
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-ink-400">
-              {loading ? 'Cargando…' : `${empleados.length} colaboradores activos · marcación de hoy`}
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <TextInput
+                type="date"
+                value={fecha}
+                onChange={(e) => setFecha(e.target.value)}
+                aria-label="Fecha de asistencia"
+                className="w-auto tnum"
+              />
+              <p className="text-sm text-ink-400">
+                {loading ? 'Cargando…' : `${empleados.length} colaboradores activos · ${fecha}`}
+              </p>
+            </div>
             <Button variant="secondary" onClick={() => void calcularPozo()}>
               Calcular pozo de hoy
             </Button>
@@ -91,6 +114,10 @@ function AttendanceLive() {
         <tbody>
           {empleados.map((empleado) => {
             const marca = porEmpleado.get(empleado.id);
+            const puedeMarcarSalida =
+              marca &&
+              (marca.estado === 'PRESENTE' || marca.estado === 'TARDANZA') &&
+              !marca.horaSalida;
             return (
               <TR key={empleado.id}>
                 <TD tone="strong" nowrap>
@@ -117,6 +144,10 @@ function AttendanceLive() {
                     <Accion onClick={() => void marcar(empleado, 'PRESENTE')}>Presente</Accion>
                     <Accion onClick={() => void marcar(empleado, 'TARDANZA')}>Tardanza</Accion>
                     <Accion onClick={() => void marcar(empleado, 'FALTA')}>Falta</Accion>
+                    <Accion onClick={() => void marcar(empleado, 'DESCANSO')}>Descanso</Accion>
+                    {puedeMarcarSalida && (
+                      <Accion onClick={() => void marcarSalida(empleado, marca)}>Salida</Accion>
+                    )}
                   </span>
                 </TD>
               </TR>
@@ -151,7 +182,7 @@ function AttendanceLive() {
                 <TR key={pozo.id}>
                   <TD nowrap>{pozo.fecha.slice(0, 10)}</TD>
                   <TD right className="tnum">
-                    {pozo.total.toFixed(2)}
+                    S/ {pozo.total.toFixed(2)}
                   </TD>
                   <TD right className="tnum">
                     {pozo.beneficiarios}

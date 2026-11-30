@@ -55,7 +55,7 @@ export const initialTickets: Ticket[] = [
 ];
 
 export const initialPayments: Payment[] = [
-  { id: 1, date: "01 Ago 2026", concept: "Plan Profesional - Mensualidad", amount: "$70.00", status: "Pagado", type: "plan", day: 1 },
+  { id: 1, date: "01 Ago 2026", concept: "Plan Profesional - Mensualidad", amount: "S/ 70.00", status: "Pagado", type: "plan", day: 1 },
 ];
 
 export const services: Service[] = [

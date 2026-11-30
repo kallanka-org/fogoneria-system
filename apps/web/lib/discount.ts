@@ -15,11 +15,11 @@ export function numberBefore(value: string, symbol: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** Número decimal inmediatamente después de un símbolo (p. ej. `$5.00`), sin regex. */
+/** Número decimal inmediatamente después de un símbolo (p. ej. `S/ 5.00` o `$5.00`), sin regex. */
 export function numberAfter(value: string, symbol: string): number | null {
   const index = value.indexOf(symbol);
   if (index < 0) return null;
-  const tail = value.slice(index + 1).trimStart();
+  const tail = value.slice(index + symbol.length).trimStart();
   let end = 0;
   while (end < tail.length) {
     const code = tail.charCodeAt(end);
@@ -30,14 +30,17 @@ export function numberAfter(value: string, symbol: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** "10% OFF" → porcentaje; "$5.00 Descuento" → monto fijo. */
+/** "10% OFF" → porcentaje; "S/ 5.00 Descuento" o "$5.00 Descuento" → monto fijo. */
 export function parseCouponDiscount(
   coupon: { discount: string },
   base: number,
 ): number {
   const pct = numberBefore(coupon.discount, "%");
   if (pct !== null) return round2((base * pct) / 100);
-  const fixed = numberAfter(coupon.discount, "$");
+  const fixed =
+    numberAfter(coupon.discount, "S/.") ??
+    numberAfter(coupon.discount, "S/") ??
+    numberAfter(coupon.discount, "$");
   if (fixed !== null) return round2(Math.min(fixed, base));
   return 0;
 }

@@ -1,8 +1,19 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { TenantContextService } from '../../common/context/tenant-context.service.js';
 import { AuditService } from '../mod_audit/index.js';
 import type { MovementsQueryDto } from './dto/movements-query.dto.js';
+import type {
+  CreateInventoryItemDto,
+  CreateManualMovementDto,
+  SaveRecipeDto,
+} from './dto/inventory-write.dto.js';
 
 /** Los insumos se mueven con 3 decimales (`Decimal(12,3)`). */
 function round3(value: number): number {
@@ -322,6 +333,329 @@ export class InventoryService {
         orden: fila.ordenes?.numero_orden ?? null,
       })),
     };
+  }
+
+  /* ---------------------- escritura: insumos, kardex y recetas ---------------------- */
+
+  async createItem(dto: CreateInventoryItemDto) {
+    const ctx = this.tenantContext.get();
+    if (!ctx?.empresaId) throw new BadRequestException('Contexto de empresa requerido');
+    const sucursalId = await this.resolveSucursalEscritura(dto.sucursalId);
+
+    let insumo;
+    try {
+      insumo = await this.prisma.scoped.insumos.create({
+        data: {
+          empresa_id: ctx.empresaId,
+          nombre: dto.nombre.trim(),
+          categoria: dto.categoria?.trim() || 'General',
+          unidad: dto.unidad.trim(),
+          costo_promedio: round3(dto.costoPromedio ?? 0),
+        },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(`Ya existe un insumo llamado "${dto.nombre.trim()}"`);
+      }
+      throw error;
+    }
+
+    const stockInicial = round3(dto.stockInicial ?? 0);
+    const stockMinimo = round3(dto.stockMinimo ?? 0);
+
+    await this.prisma.scoped.stocks_sucursal.create({
+      data: {
+        empresa_id: ctx.empresaId,
+        sucursal_id: sucursalId,
+        insumo_id: insumo.id,
+        cantidad: stockInicial,
+        stock_minimo: stockMinimo,
+      },
+    });
+
+    if (stockInicial > 0) {
+      await this.prisma.scoped.movimientos_inventario.create({
+        data: {
+          empresa_id: ctx.empresaId,
+          sucursal_id: sucursalId,
+          insumo_id: insumo.id,
+          tipo: 'ENTRADA',
+          cantidad: stockInicial,
+          stock_resultante: stockInicial,
+          motivo: 'Stock inicial',
+          actor_id: ctx.userId ?? null,
+        },
+      });
+    }
+
+    await this.audit.record({
+      empresaId: ctx.empresaId,
+      sucursalId,
+      usuarioId: ctx.userId ?? null,
+      accion: 'inventario.insumo_creado',
+      entidad: 'insumos',
+      entidadId: insumo.id,
+      detalle: { nombre: insumo.nombre, unidad: insumo.unidad, stockInicial, stockMinimo },
+    });
+
+    return {
+      id: insumo.id,
+      nombre: insumo.nombre,
+      categoria: insumo.categoria,
+      unidad: insumo.unidad,
+      costoPromedio: Number(insumo.costo_promedio),
+      cantidad: stockInicial,
+      stockMinimo,
+      sucursalId,
+    };
+  }
+
+  async createManualMovement(dto: CreateManualMovementDto) {
+    const ctx = this.tenantContext.get();
+    if (!ctx?.empresaId) throw new BadRequestException('Contexto de empresa requerido');
+    const sucursalId = await this.resolveSucursalEscritura(dto.sucursalId);
+
+    const insumo = await this.prisma.scoped.insumos.findFirst({
+      where: { id: dto.insumoId, deleted_at: null },
+      select: { id: true, nombre: true, unidad: true },
+    });
+    if (!insumo) throw new NotFoundException('Insumo no encontrado');
+
+    if (dto.tipo !== 'AJUSTE' && dto.cantidad <= 0) {
+      throw new BadRequestException('La cantidad debe ser mayor a 0');
+    }
+
+    const cantidad = round3(dto.cantidad);
+    let actual = 0;
+    let resultante = 0;
+    let aplicado = false;
+
+    for (let intento = 0; intento < 3; intento += 1) {
+      let stockRow = await this.prisma.scoped.stocks_sucursal.findFirst({
+        where: { sucursal_id: sucursalId, insumo_id: insumo.id },
+        select: { cantidad: true },
+      });
+      if (!stockRow) {
+        try {
+          stockRow = await this.prisma.scoped.stocks_sucursal.create({
+            data: {
+              empresa_id: ctx.empresaId,
+              sucursal_id: sucursalId,
+              insumo_id: insumo.id,
+              cantidad: 0,
+              stock_minimo: 0,
+            },
+            select: { cantidad: true },
+          });
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          continue;
+        }
+      }
+
+      actual = Number(stockRow.cantidad);
+      if (dto.tipo !== 'ENTRADA' && dto.tipo !== 'AJUSTE' && cantidad > actual) {
+        throw new ConflictException(
+          `Stock insuficiente: disponible ${round3(actual)} ${insumo.unidad}`,
+        );
+      }
+
+      resultante =
+        dto.tipo === 'ENTRADA'
+          ? round3(actual + cantidad)
+          : dto.tipo === 'AJUSTE'
+            ? round3(Math.max(0, cantidad))
+            : round3(actual - cantidad);
+
+      // Condición optimista sobre la cantidad leída: dos movimientos
+      // simultáneos no deben pisarse. Si otra transacción ganó, se reintenta.
+      const { count } = await this.prisma.scoped.stocks_sucursal.updateMany({
+        where: {
+          sucursal_id: sucursalId,
+          insumo_id: insumo.id,
+          cantidad: actual,
+        },
+        data: { cantidad: resultante, updated_at: new Date() },
+      });
+      if (count > 0) {
+        aplicado = true;
+        break;
+      }
+    }
+
+    if (!aplicado) {
+      throw new ConflictException(
+        'El stock cambió mientras registrabas el movimiento. Vuelve a intentarlo.',
+      );
+    }
+
+    const mov = await this.prisma.scoped.movimientos_inventario.create({
+      data: {
+        empresa_id: ctx.empresaId,
+        sucursal_id: sucursalId,
+        insumo_id: insumo.id,
+        tipo: dto.tipo,
+        cantidad,
+        stock_resultante: resultante,
+        motivo: dto.motivo.trim(),
+        actor_id: ctx.userId ?? null,
+      },
+    });
+
+    await this.audit.record({
+      empresaId: ctx.empresaId,
+      sucursalId,
+      usuarioId: ctx.userId ?? null,
+      accion: 'inventario.movimiento',
+      entidad: 'movimientos_inventario',
+      entidadId: mov.id,
+      detalle: {
+        insumo: insumo.nombre,
+        tipo: dto.tipo,
+        cantidad,
+        stockAnterior: actual,
+        stockResultante: resultante,
+        motivo: dto.motivo.trim(),
+      },
+    });
+
+    return {
+      id: mov.id,
+      fecha: mov.created_at.toISOString(),
+      tipo: mov.tipo,
+      insumoId: insumo.id,
+      insumo: insumo.nombre,
+      unidad: insumo.unidad,
+      cantidad,
+      stockResultante: resultante,
+      motivo: mov.motivo,
+      orden: null,
+    };
+  }
+
+  async listRecipes() {
+    const platos = await this.prisma.scoped.platos.findMany({
+      where: { deleted_at: null },
+      orderBy: { nombre: 'asc' },
+      select: {
+        id: true,
+        sku: true,
+        nombre: true,
+        costo_real: true,
+        activo: true,
+        escandallos_recetas: {
+          include: {
+            insumos: { select: { id: true, nombre: true, unidad: true, costo_promedio: true } },
+          },
+        },
+      },
+    });
+
+    return {
+      items: platos.map((p) => ({
+        platoId: p.id,
+        sku: p.sku,
+        nombre: p.nombre,
+        activo: p.activo,
+        costoReal: Number(p.costo_real ?? 0),
+        lineas: p.escandallos_recetas.map((r) => ({
+          insumoId: r.insumo_id,
+          insumo: r.insumos.nombre,
+          unidad: r.unidad || r.insumos.unidad,
+          cantidadPorPlato: Number(r.cantidad_por_plato),
+          costoPromedio: Number(r.insumos.costo_promedio ?? 0),
+        })),
+      })),
+    };
+  }
+
+  async saveRecipe(platoId: string, dto: SaveRecipeDto) {
+    const ctx = this.tenantContext.get();
+    if (!ctx?.empresaId) throw new BadRequestException('Contexto de empresa requerido');
+
+    const plato = await this.prisma.scoped.platos.findFirst({
+      where: { id: platoId, deleted_at: null },
+      select: { id: true, nombre: true },
+    });
+    if (!plato) throw new NotFoundException('Plato no encontrado');
+
+    // Consolida duplicados si llegan repetidos por insumoId.
+    const porInsumo = new Map<string, { cantidad: number; unidad?: string }>();
+    for (const linea of dto.lineas) {
+      const prev = porInsumo.get(linea.insumoId);
+      porInsumo.set(linea.insumoId, {
+        cantidad: round3((prev?.cantidad ?? 0) + linea.cantidadPorPlato),
+        unidad: linea.unidad ?? prev?.unidad,
+      });
+    }
+
+    const insumoIds = [...porInsumo.keys()];
+    const insumos =
+      insumoIds.length > 0
+        ? await this.prisma.scoped.insumos.findMany({
+            where: { id: { in: insumoIds }, deleted_at: null },
+            select: { id: true, unidad: true, costo_promedio: true },
+          })
+        : [];
+    if (insumos.length !== insumoIds.length) {
+      throw new BadRequestException('Uno o más insumos no existen en tu empresa');
+    }
+    const insumoMap = new Map(insumos.map((i) => [i.id, i]));
+
+    await this.prisma.scoped.escandallos_recetas.deleteMany({
+      where: { plato_id: plato.id },
+    });
+
+    let costoCalculado = 0;
+    if (insumoIds.length > 0) {
+      const rows = insumoIds.map((insumoId) => {
+        const entry = porInsumo.get(insumoId)!;
+        const info = insumoMap.get(insumoId)!;
+        costoCalculado += entry.cantidad * Number(info.costo_promedio ?? 0);
+        return {
+          plato_id: plato.id,
+          insumo_id: insumoId,
+          cantidad_por_plato: entry.cantidad,
+          unidad: entry.unidad?.trim() || info.unidad,
+        };
+      });
+      await this.prisma.scoped.escandallos_recetas.createMany({ data: rows });
+    }
+
+    const costoReal = Math.round(costoCalculado * 100) / 100;
+    await this.prisma.scoped.platos.updateMany({
+      where: { id: plato.id },
+      data: { costo_real: costoReal },
+    });
+
+    await this.audit.record({
+      empresaId: ctx.empresaId,
+      sucursalId: ctx.sucursalId ?? null,
+      usuarioId: ctx.userId ?? null,
+      accion: 'inventario.escandallo_guardado',
+      entidad: 'platos',
+      entidadId: plato.id,
+      detalle: { plato: plato.nombre, insumos: insumoIds.length, costoReal },
+    });
+
+    return { platoId: plato.id, insumos: insumoIds.length, costoReal };
+  }
+
+  private async resolveSucursalEscritura(solicitada?: string): Promise<string> {
+    const scope = this.sucursalDelAlcance(solicitada);
+    if (!scope) {
+      throw new BadRequestException(
+        'Indica sucursalId: tu usuario no está atado a una sucursal',
+      );
+    }
+    if (this.tenantContext.get()?.sucursalId) return scope;
+    // ADMIN_GLOBAL: la sucursal pedida debe ser de su empresa (RLS ya acota).
+    const sucursal = await this.prisma.scoped.sucursales.findFirst({
+      where: { id: scope, deleted_at: null },
+      select: { id: true },
+    });
+    if (!sucursal) throw new NotFoundException('Sucursal no encontrada');
+    return sucursal.id;
   }
 
   /** Rol con sucursal: solo la suya. Admin: la indicada o todas. */

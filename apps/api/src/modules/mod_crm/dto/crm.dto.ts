@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
 import {
+  Equals,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
@@ -28,6 +29,16 @@ export class CreateCustomerDto {
   @IsString()
   @Matches(/^\+?\d{6,15}$/, { message: 'El teléfono debe tener entre 6 y 15 dígitos' })
   telefono!: string;
+}
+
+export class JoinPublicClubDto extends CreateCustomerDto {
+  @ApiProperty({
+    example: true,
+    description: 'Consentimiento para tratar nombre y celular en el club.',
+  })
+  @IsBoolean()
+  @Equals(true, { message: 'Debes aceptar la política de privacidad' })
+  aceptaPrivacidad!: boolean;
 }
 
 export class UpdateCustomerDto {

@@ -22,16 +22,17 @@ Resolver la **empresa** y sus **sucursales** desde el JWT y exponerlas al shell 
 | `GET` | `/api/v1/tenant/context` | autenticado | Contexto resuelto del token (`empresaId`, `sucursalId`, rol) |
 | `GET` | `/api/v1/tenant` | autenticado | Empresa actual con conteo de sucursales y usuarios |
 | `GET` | `/api/v1/tenant/branches` | autenticado | Sucursales visibles para el tenant |
+| `POST` | `/api/v1/tenant/branches` | `ADMIN_GLOBAL` | Crea sucursal validando `limite_sucursales` del plan |
 
 Reglas:
-- `TenantContextService` (AsyncLocalStorage) + `TenantContextInterceptor` fijan `app.empresa_id`, `app.sucursal_id`, `app.usuario_id` y `app.bypass` con `set_config(..., true)` dentro de la transacción del request.
+- `TenantContextService` (AsyncLocalStorage) + `TenantContextInterceptor` fijan `app.empresa_id`, `app.sucursal_id`, `app.usuario_id` y `app.bypass` con `set_config(..., true)` dentro de la transacción del request. El interceptor bloquea empresas `SUSPENDED`/`EXPIRED`/`LEAD`/`NO_CALIFICADO`.
 - La extensión `prisma.scoped` inyecta `empresa_id`/`sucursal_id` en las queries de negocio; `findUnique/update/delete/upsert` se validan en el servicio.
 - `SUPERADMIN` opera con bypass (consola SaaS).
 
 ## 4. Datos
 
 - `empresas`: RUC único global, estado, plan, `logo_url`.
-- `sucursales`: nombre, dirección, estado (`ABIERTA`/`CERRADA`), `empresa_id`.
+- Sucursales: `nombre`, `dirección`, `estado` (`ABIERTA`/`CERRADA`), `aforo`, `es_matriz`, `empresa_id`. El alta de `ADMIN_GLOBAL` valida el límite del plan y la pertenencia a la empresa.
 - Soft-delete en ambas; `empresas.ruc` **no** se reutiliza tras la baja.
 
 ## 5. UI
@@ -48,7 +49,7 @@ Reglas:
 
 | Suite | Archivo |
 |---|---|
-| Unit | `src/common/context/tenant-scope.spec.ts` |
+| Unit | `src/common/context/tenant-scope.spec.ts`, `tenant.branch.spec.ts` |
 | DB | `test/db/rls.db-spec.ts` |
 | Web | `lib/tenant-scope.test.ts` |
 
@@ -70,3 +71,5 @@ Reglas:
 
 1. Añadir e2e de `/tenant` con dos empresas.
 2. Mover el consumo de tenant de `ModulesProvider` a las features (Fase 4, etapa 3).
+
+- **Actualización (2026-11-28)**: soporte para gestión de sucursales (`dto/branch.dto.ts`, `tenant.controller.ts`, `tenant.service.ts`).

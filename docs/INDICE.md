@@ -2,7 +2,7 @@
 
 Portada de la documentación histórica y operativa del proyecto. Para el **estado actual por módulo** empieza en [specs/README](../specs/README.md); para la memoria de la última sesión, [SESION](SESION.md).
 
-> Última revisión: 2026-11-19.
+> Última revisión: 2026-11-29.
 
 ## Cómo se organiza
 
@@ -14,6 +14,7 @@ Portada de la documentación histórica y operativa del proyecto. Para el **esta
 | **Calidad** | Qué se probó y con qué evidencia | [acta-qa-aycds-66](acta-qa-aycds-66.md), [acta-qa-aycds-50](acta-qa-aycds-50.md) |
 | **Seguimiento** | Qué se planificó y en qué estado quedó | [TAREAS-SEMANAS-5-8](TAREAS-SEMANAS-5-8.md), [TAREAS-SEMANAS-9-10](TAREAS-SEMANAS-9-10.md), [TAREAS-SEMANAS-11-12](TAREAS-SEMANAS-11-12.md), [TAREAS-SEMANAS-13-14](TAREAS-SEMANAS-13-14.md), [TAREAS-SEMANAS-15-16](TAREAS-SEMANAS-15-16.md), [PLAN-MODULOS-Y-PROPIEDAD](PLAN-MODULOS-Y-PROPIEDAD.md), [backlog](backlog.md) |
 | **Sesión** | Qué se hizo en la última sesión y cuál es el próximo paso | [SESION](SESION.md) |
+| **Historial y manual** | Cómo evolucionó el sistema y cómo se usa en operación | [HISTORIAL_DEV](HISTORIAL_DEV.md), [MANUAL_USUARIO](MANUAL_USUARIO.md) |
 
 ## Arquitectura y decisiones
 
@@ -65,6 +66,11 @@ La vista consolidada **Jira → módulo → PR → estado → evidencia** está 
 ## Sesión
 
 - **[SESION.md](SESION.md)** — estado de la última sesión: hecho con rutas, pendiente y próximo paso. Se actualiza al cerrar un tema, no es una spec.
+
+## Historial y manual
+
+- **[HISTORIAL_DEV.md](HISTORIAL_DEV.md)** — corte histórico del desarrollo por etapas (commit `ce8493c`, 2026-11-11); no sustituye `SESION.md`.
+- **[MANUAL_USUARIO.md](MANUAL_USUARIO.md)** — guía operativa para cocina, caja y administración.
 
 ## Reglas de mantenimiento
 

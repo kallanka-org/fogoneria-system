@@ -8,6 +8,7 @@ const estado = vi.hoisted(() => ({
   setCustomers: vi.fn(),
   notify: vi.fn(),
   activeBranchId: 's-1',
+  writeBranchId: 's-1',
 }));
 
 vi.mock('@/components/dashboard/providers/session', async (importOriginal) => ({

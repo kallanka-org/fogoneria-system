@@ -103,8 +103,8 @@ describe('ComprobantesPage', () => {
   it('pinta el panel demo de comprobantes con sus KPIs', () => {
     const markup = renderToStaticMarkup(<ComprobantesPage />);
     expect(markup).toContain('Emitir comprobante');
-    expect(markup).toContain('Pagadas vs anuladas');
-    expect(markup).toContain('series B001/F001/NC01');
+    expect(markup).toContain('Facturado');
+    expect(markup).toContain('series B001 / F001 / NC01');
   });
 
   it('sin comprobantes el panel queda en cero', () => {
@@ -149,8 +149,8 @@ describe('ComprobantesPage', () => {
       },
     ];
     const markup = renderToStaticMarkup(<ComprobantesPage />);
-    expect(markup).toContain('requieren revisión');
-    expect(markup).toContain('$59.00');
+    expect(markup).toContain('bajas / notas de crédito');
+    expect(markup).toContain('S/ 59.00');
     estado.receipts = [];
   });
 

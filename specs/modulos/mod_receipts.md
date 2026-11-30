@@ -21,14 +21,16 @@ Emitir y anular el comprobante de una comanda ya cobrada, con serie y correlativ
 |---|---|---|---|
 | `GET` | `/receipts` | admin, sucursal, cajero | Lista con filtros (día de Lima, tipo, estado, sucursal) |
 | `GET` | `/receipts/:id` | mismos | Detalle con IGV |
-| `POST` | `/receipts` | mismos | Emite sobre comanda `PAGADA` |
-| `POST` | `/receipts/:id/void` | mismos | Anula con motivo obligatorio |
+| `POST` | `/receipts` | admin, sucursal, cajero, mesero | Emite sobre comanda `PAGADA` |
+| `POST` | `/receipts/:id/void` | admin, sucursal | Anula con motivo obligatorio |
 
 Reglas:
 - Solo comanda `PAGADA`: el comprobante documenta un cobro existente.
 - Serie por tipo: `B001` boleta, `F001` factura, `T001` ticket; correlativo por empresa y serie en `secuencias` (`B001-00000001`). Nunca `Date.now()` ni `COUNT(*)`.
 - Factura exige RUC con dígito (módulo 11); boleta acepta DNI de 8; ticket no pide documento.
 - IGV **derivado**: `base = total / 1.18`, `igv = total - base`; no se persiste.
+- **Un comprobante por comanda**: índice único `uq_comprobantes_orden`; el servicio bloquea re-facturar una orden con comprobante `PAGADA` o `ANULADA`.
+- Caja puede emitir automáticamente al cobrar (un clic); la UI tiene guard de reentrada y el índice es la última defensa ante dos cajas.
 - Anulación: estado `ANULADA` + actor + fecha + motivo. La reversión de caja/stock la hacen los triggers de AYCDS-39; sin turno abierto → `DB_REVERSION_SIN_TURNO` (409).
 - **SUNAT no se simula**: la UI muestra «Pendiente de OSE»; el CDR/resumen diario solo existe en el demo sin sesión.
 
@@ -70,6 +72,7 @@ Reglas:
 
 - Paridad de módulos (2026-11-21): feature `features/mod_receipts/` y contrato `packages/contracts/src/mod_receipts.ts` con el mismo ID que el backend. El subpath antiguo queda como alias `@deprecated` durante una release.
 
+- **Actualización (2026-11-28)**: vista unificada con filtros horizontales, modal imprimible, exportación dual Excel (`.xlsx` multi-hoja) + CSV, bloqueo de re-facturación de órdenes anuladas y validación RBAC en anulación.
 - SUNAT real (OSE) fuera del piloto: no hay XML/UBL, CDR ni resumen diario.
 - El listado de la UI no pagina (la API sí lo soporta).
 - No hay notas de crédito: la anulación es el único camino.

@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -13,10 +14,14 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { StaffService } from './staff.service.js';
 import {
   CalculateTipsDto,
+  CreateEmployeeDto,
+  CreateRoleDto,
   CreateShiftDto,
   ListDayQueryDto,
   ListEmployeesQueryDto,
   MarkAttendanceDto,
+  UpdateEmployeeDto,
+  UpdateRoleDto,
 } from './dto/staff.dto.js';
 
 @ApiTags('staff')
@@ -29,6 +34,46 @@ export class StaffController {
   @ApiOperation({ summary: 'Personal de la sucursal con su rol' })
   listEmployees(@Query() query: ListEmployeesQueryDto) {
     return this.staffService.listEmployees(query);
+  }
+
+  @Post('employees')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
+  @ApiOperation({ summary: 'Crea un colaborador en la sucursal' })
+  createEmployee(@Body() dto: CreateEmployeeDto) {
+    return this.staffService.createEmployee(dto);
+  }
+
+  @Patch('employees/:id')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
+  @ApiOperation({ summary: 'Actualiza datos, rol o estado activo de un colaborador' })
+  updateEmployee(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateEmployeeDto,
+  ) {
+    return this.staffService.updateEmployee(id, dto);
+  }
+
+  @Get('roles')
+  @ApiOperation({ summary: 'Roles operativos de la empresa con conteo de personal' })
+  listRoles() {
+    return this.staffService.listRoles();
+  }
+
+  @Post('roles')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
+  @ApiOperation({ summary: 'Crea un rol operativo en la empresa' })
+  createRole(@Body() dto: CreateRoleDto) {
+    return this.staffService.createRole(dto);
+  }
+
+  @Patch('roles/:id')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL')
+  @ApiOperation({ summary: 'Actualiza un rol operativo' })
+  updateRole(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateRoleDto,
+  ) {
+    return this.staffService.updateRole(id, dto);
   }
 
   @Get('shifts')
@@ -68,6 +113,13 @@ export class StaffController {
   @ApiOperation({ summary: 'Últimos pozos de propinas' })
   listPools(@Query() query: ListDayQueryDto) {
     return this.staffService.listPools(query);
+  }
+
+  @Get('tips/by-worker')
+  @Roles('ADMIN_GLOBAL', 'GERENTE_SUCURSAL', 'CAJERO')
+  @ApiOperation({ summary: 'Propinas cobradas del día desglosadas por trabajador' })
+  tipsByWorker(@Query() query: ListDayQueryDto) {
+    return this.staffService.tipsByWorker(query);
   }
 
   @Get('tips/:id')

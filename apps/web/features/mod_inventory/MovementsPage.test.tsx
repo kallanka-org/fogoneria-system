@@ -98,7 +98,7 @@ describe('MovementsPage', () => {
     const markup = renderToStaticMarkup(<MovementsPage />);
     expect(markup).toContain('Lomo fino');
     expect(markup).toContain('Merma');
-    expect(markup).toContain('Kardex');
+    expect(markup).toContain('kardex');
   });
 
   it('sin movimientos pinta el estado vacío', () => {

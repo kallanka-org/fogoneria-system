@@ -17,7 +17,8 @@ describe('Comprobantes (e2e, AYCDS-36)', () => {
   let app: INestApplication;
   let jwt: JwtService;
   let cajero: string;
-  let mesero: string;
+  let gerente: string;
+  let cocinero: string;
   let receipts: Record<string, ReturnType<typeof vi.fn>>;
 
   beforeAll(async () => {
@@ -51,7 +52,8 @@ describe('Comprobantes (e2e, AYCDS-36)', () => {
       sucursalId: SUCURSAL,
     };
     cajero = await jwt.signAsync({ ...base, sub: 'u-caja', rol: 'CAJERO' });
-    mesero = await jwt.signAsync({ ...base, sub: 'u-mesero', rol: 'MESERO' });
+    gerente = await jwt.signAsync({ ...base, sub: 'u-gerente', rol: 'GERENTE_SUCURSAL' });
+    cocinero = await jwt.signAsync({ ...base, sub: 'u-cocina', rol: 'COCINERO' });
   });
 
   afterAll(async () => {
@@ -77,10 +79,10 @@ describe('Comprobantes (e2e, AYCDS-36)', () => {
     });
   });
 
-  it('rechaza la emisión al mesero', async () => {
+  it('rechaza la emisión al cocinero', async () => {
     await request(app.getHttpServer())
       .post('/api/v1/receipts')
-      .set('Authorization', `Bearer ${mesero}`)
+      .set('Authorization', `Bearer ${cocinero}`)
       .send({ ordenId: ORDEN, tipo: 'BOLETA' })
       .expect(403);
     expect(receipts.create).not.toHaveBeenCalled();
@@ -110,10 +112,16 @@ describe('Comprobantes (e2e, AYCDS-36)', () => {
       .expect(400);
   });
 
-  it('anula un comprobante con motivo', async () => {
+  it('anula un comprobante con motivo (gerente) y rechaza al cajero', async () => {
     await request(app.getHttpServer())
       .post(`/api/v1/receipts/${COMPROBANTE}/void`)
       .set('Authorization', `Bearer ${cajero}`)
+      .send({ motivo: 'Sin permiso' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/receipts/${COMPROBANTE}/void`)
+      .set('Authorization', `Bearer ${gerente}`)
       .send({ motivo: 'Cliente desistió de la compra' })
       .expect(200);
 
@@ -126,7 +134,7 @@ describe('Comprobantes (e2e, AYCDS-36)', () => {
   it('exige un motivo con longitud mínima', async () => {
     await request(app.getHttpServer())
       .post(`/api/v1/receipts/${COMPROBANTE}/void`)
-      .set('Authorization', `Bearer ${cajero}`)
+      .set('Authorization', `Bearer ${gerente}`)
       .send({ motivo: 'x' })
       .expect(400);
     expect(receipts.void).not.toHaveBeenCalled();

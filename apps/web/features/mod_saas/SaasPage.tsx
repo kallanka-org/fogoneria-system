@@ -42,7 +42,7 @@ function toCompany(tenant: EmpresaSaas): Company {
     ruc: tenant.ruc,
     plan: etiquetaPlan(tenant.plan),
     branches: tenant.sucursales,
-    mrr: `$${tenant.mrr.toFixed(2)}`,
+    mrr: `S/ ${tenant.mrr.toFixed(2)}`,
     status: etiquetaEstadoEmpresa(tenant.estado),
     estado: tenant.estado,
   };
@@ -110,7 +110,7 @@ export function SaasPage({ billing }: { billing?: ReactNode }) {
   const suspendidas = metrics.empresas.suspended;
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-canvas">
       <header className="h-16 bg-surface border-b border-ink-900/10 flex items-center justify-between px-4 sm:px-6 shrink-0">
         <span className="flex items-center gap-2">
           <span className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center">
@@ -139,7 +139,7 @@ export function SaasPage({ billing }: { billing?: ReactNode }) {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <KpiCard label="MRR total" value={`$${metrics.mrr.toFixed(2)}`} hint="suscripciones activas" />
+          <KpiCard label="MRR total" value={`S/ ${metrics.mrr.toFixed(2)}`} hint="suscripciones activas" />
           <KpiCard
             label="Empresas"
             value={String(totalEmpresas)}

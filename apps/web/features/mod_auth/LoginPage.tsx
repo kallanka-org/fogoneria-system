@@ -41,7 +41,7 @@ export function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center bg-surface px-4 py-6">
+    <main className="min-h-screen flex flex-col items-center justify-center bg-canvas px-4 py-6">
       <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity mb-6" aria-label="Fogonería">
         <span className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center">
           <Flame size={20} strokeWidth={2} />
@@ -49,7 +49,7 @@ export function LoginPage() {
         <span className="text-sm font-medium text-ink-900">Fogonería</span>
       </Link>
 
-      <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-md p-4 border border-ink-900/10">
+      <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-md p-6 sm:p-8 border border-ink-900/10">
         <h1 className="text-display font-medium text-ink-900 mb-2 text-center">
           Bienvenido de nuevo
         </h1>

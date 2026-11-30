@@ -90,3 +90,5 @@ Reglas:
 
 1. Conectar las dos vistas a `promocionesApi` (AYCDS-27).
 2. Tipificar el beneficio de las reglas horarias si se quiere aplicar solo.
+
+- **Actualización (2026-11-28)**: unificado el símbolo de moneda a soles (`S/`) en `CombosPage` y retirado `HubBlocks` redundante en `PromocionesPage`.

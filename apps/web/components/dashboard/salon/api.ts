@@ -90,6 +90,17 @@ export function toReserva(raw: ApiReserva): Reserva {
 }
 
 export const salonApi = {
+  async listClientes(
+    params: { limit?: number; signal?: AbortSignal } = {},
+  ): Promise<Array<{ id: string; nombre: string; telefono: string }>> {
+    const raw = await salonClient.get<{
+      items?: Array<{ id: string; nombre: string; telefono: string }>;
+    }>(`/crm/customers${queryString({ limit: params.limit ?? 100 })}`, {
+      signal: params.signal,
+    });
+    return raw.items ?? [];
+  },
+
   async listMesas(
     params: { estado?: EstadoMesa; zona?: string; sucursalId?: string; signal?: AbortSignal } = {},
   ): Promise<Mesa[]> {

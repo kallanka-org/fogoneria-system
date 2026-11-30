@@ -73,7 +73,7 @@ const liveAccount = {
 describe('AccountPanel (modo real API: cobro con propina, factura y anulación)', () => {
   beforeEach(() => {
     listOrders.mockResolvedValue({ items: [] });
-    getOrder.mockResolvedValue({ id: 'ord-1111', estado: 'POR_CONFIRMAR' });
+    getOrder.mockResolvedValue({ id: 'ord-1111', numero_orden: 'ORD-0001', estado: 'ENTREGADO' });
     updateOrderStatus.mockResolvedValue({ id: 'ord-1111' });
     bffPost.mockImplementation(async (path: string) => {
       if (path === '/receipts') return { comprobante: { serie_numero: 'B001-0001' } };
@@ -106,10 +106,27 @@ describe('AccountPanel (modo real API: cobro con propina, factura y anulación)'
 
     fireEvent.click(screen.getByRole('button', { name: /^Cobrar S\// }));
     await waitFor(() => expect(bffPost).toHaveBeenCalledWith('/cash/charges', expect.objectContaining({ ordenId: 'ord-1111', propina: 10 })));
-    expect(updateOrderStatus).toHaveBeenCalledTimes(3);
+    expect(updateOrderStatus).not.toHaveBeenCalled();
     expect(bffPost).toHaveBeenCalledWith('/receipts', expect.objectContaining({ ordenId: 'ord-1111', tipo: 'BOLETA' }));
     expect(setAccounts).toHaveBeenCalledOnce();
     expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it('no cobra una comanda que aún no se entregó', async () => {
+    getOrder.mockResolvedValue({ id: 'ord-1111', numero_orden: 'ORD-0001', estado: 'LISTO' });
+    const onBack = vi.fn();
+    render(<AccountPanel account={liveAccount as never} onBack={onBack} />);
+
+    fireEvent.click(screen.getByText('Cobrar y liberar mesa'));
+    fireEvent.click(screen.getByRole('button', { name: /^Cobrar S\// }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/Marca como entregadas las comandas ORD-0001/)).toBeTruthy(),
+    );
+    expect(bffPost).not.toHaveBeenCalledWith('/cash/charges', expect.anything());
+    expect(updateOrderStatus).not.toHaveBeenCalled();
+    expect(setAccounts).not.toHaveBeenCalled();
+    expect(onBack).not.toHaveBeenCalled();
   });
 
   it('cierra cuenta sin comandas enviadas anulándola localmente', async () => {

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({
   listar: vi.fn(),
   crear: vi.fn(),
+  pagar: vi.fn(),
 }));
 const notify = vi.hoisted(() => vi.fn());
 
@@ -53,6 +54,7 @@ describe('GastosPage (modo real API)', () => {
       ],
     });
     api.crear.mockResolvedValue({ id: 'g3' });
+    api.pagar.mockResolvedValue({ id: 'g1', estadoPago: 'PAGADO' });
   });
 
   afterEach(() => {
@@ -72,6 +74,18 @@ describe('GastosPage (modo real API)', () => {
     if (num) fireEvent.change(num, { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar gasto' }));
     await waitFor(() => expect(api.crear).toHaveBeenCalledOnce());
+  });
+
+  it('paga un gasto pendiente en efectivo y recarga la lista', async () => {
+    render(<GastosPage />);
+    await waitFor(() => expect(screen.getByText(/Carbón de algarrobo/)).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pagar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Pagar S\// }));
+
+    await waitFor(() => expect(api.pagar).toHaveBeenCalledWith('g1', { metodo: 'EFECTIVO' }));
+    expect(api.listar).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenCalledWith('Gasto pagado', expect.stringContaining('Carbón de algarrobo'));
   });
 
   it('muestra alerta cuando falla la carga de gastos', async () => {

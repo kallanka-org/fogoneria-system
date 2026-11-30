@@ -1,5 +1,7 @@
 # Decisiones vigentes
 
+- [2026-11-29] **Cobrar no adelanta estados de cocina.** El panel del mesero exige que las comandas estén `ENTREGADO` antes de `POST /cash/charges`; no fuerza `POR_CONFIRMAR → EN_COCINA → LISTO → ENTREGADO`. Adelantar el KDS desde el cobro marcaba comida como entregada sin serlo y disparaba el kardex de receta (AYCDS-11) de una entrega inexistente. El estado lo mueven cocina/mesero y el cobro solo documenta dinero.
+
 - [2026-11-29] **Club público por QR: superficie nueva, mínima y con consentimiento.** `/club/[empresaId]` + BFF `/api/public/club/[empresaId]` y API `GET/POST /crm/public/:empresaId` son públicos, sin sesión. El `POST` exige `aceptaPrivacidad`, es idempotente por teléfono, no devuelve PII ni distingue si el número ya existía, y audita el consentimiento sin nombre/teléfono. Rate limit en BFF y API (en memoria; Redis/edge para multi-instancia). El QR usa el UUID del local como secreto; OTP queda como follow-up.
 
 - [2026-11-29] **Cobro del mesero: rol servidor, sin toggle en `localStorage`.** `MESERO` puede cobrar (`POST /cash/charges`) y emitir comprobante (`POST /receipts`); la anulación de cuentas/comprobantes queda en `ADMIN_GLOBAL`/`GERENTE_SUCURSAL` y la de sus propios pendientes en el mesero. Se retiró el toggle de permisos en `localStorage` porque no era un control real. Si se quiere delegación por sucursal, debe persistirse y validarse en servidor.

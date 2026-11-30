@@ -3,9 +3,9 @@
 ## 2026-11-29 — Revisión del PR #148 (mejoras operativas, inventario, personal y BI)
 
 - **Objetivo:** revisar el PR de Sebastian contra AGENTS, specs, docs y buenas prácticas, y corregir lo faltante.
-- **Hecho:** se corrigieron PII/consentimiento/rate limit del club público, concurrencia y validación de sucursal en inventario, validación de modificadores, propinas por fecha de cobro, `@Roles` de tips, dependencia de comprobantes y guard de doble emisión, CSV injection, teléfono del QR, `/privacidad`, y se retiró el permiso de mesero en `localStorage`. Specs de inventory/staff/bi/crm/cash/receipts/orders/tenant y docs de arquitectura/decisiones/AGENTS actualizados.
-- **Verificado:** `check-types` web/API, tests focalizados de CRM/inventario/personal/órdenes y permisos en verde local. El CI completo queda a cargo del push del PR.
-- **Pendiente:** el PR sigue siendo multi-módulo (170 archivos); revisar BI/RLS, seed maestro-only en bases existentes, idempotencia de cobros y reservas futuras antes de mergear.
+- **Hecho:** se corrigieron PII/consentimiento/rate limit del club público (incluida la carrera de afiliación), concurrencia y validación de sucursal en inventario (con topes `@Max`), validación de modificadores, propinas por fecha de cobro, `@Roles` de tips, comprobante único (`uq_comprobantes_orden`, migración y guard de UI), CSV injection, teléfono del QR, `/privacidad`, interceptor de tenant fail-closed y BI del inicio acotado a la sucursal activa. El cobro del mesero ya no adelanta estados de cocina: exige comandas `ENTREGADO`. `GastosPage` quedó conectada a la API con acción **Pagar** (efectivo descuenta del turno). Specs de inventory/staff/bi/crm/cash/receipts/orders/tenant/expenses y docs de arquitectura/decisiones/AGENTS actualizados.
+- **Verificado:** CI completo en verde (run `46325477723`); local API **710** unit + **112** e2e, Web **1008**, `check-types`, lint, `check:boundaries` 0, `check:specs` y paridad 20/20/20/20.
+- **Pendiente:** el PR sigue siendo multi-módulo (193 archivos) y está `REVIEW_REQUIRED`; deudas documentadas: idempotencia de `POST /cash/charges`, rate limit en memoria, QR sin OTP, seed maestro-only no convergente, roles de empresa editables por `GERENTE_SUCURSAL`, horas de asistencia y `EXPLAIN` de BI con dataset grande.
 
 ## 2026-11-28 — Términos y condiciones fuera del portal
 

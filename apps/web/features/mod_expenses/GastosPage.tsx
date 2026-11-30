@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CategoriaGasto, Gasto } from "@fogoneria/contracts/mod_expenses";
+import type { CategoriaGasto, EstadoPago, Gasto } from "@fogoneria/contracts/mod_expenses";
+import type { MetodoPago } from "@fogoneria/contracts/mod_cash";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Field, Select, TextInput } from "@/components/ui/fields";
@@ -37,9 +38,16 @@ const API_TO_LABEL: Record<CategoriaGasto, string> = {
   OTROS: "Otros",
 };
 
-function apiToUiExpense(g: Gasto, idx: number): Expense {
+const METODOS_PAGO: readonly MetodoPago[] = ["EFECTIVO", "TARJETA", "TRANSFERENCIA", "YAPE"];
+
+/** Fila de la tabla con la referencia a la API para poder pagar. */
+type UiExpense = Expense & { apiId?: string; estadoPago?: EstadoPago };
+
+function apiToUiExpense(g: Gasto, idx: number): UiExpense {
   return {
     id: idx + 1,
+    apiId: g.id,
+    estadoPago: g.estadoPago,
     date: new Date(g.createdAt).toLocaleDateString("es-PE", {
       day: "2-digit",
       month: "short",
@@ -64,6 +72,13 @@ export function GastosPage() {
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [payTarget, setPayTarget] = useState<UiExpense | null>(null);
+  const [payMethod, setPayMethod] = useState<MetodoPago>("EFECTIVO");
+  const [paying, setPaying] = useState(false);
+  const canPay =
+    hasSession && ["admin", "sucursal", "cajero"].includes(currentUser?.role ?? "");
+  const canCreate =
+    !hasSession || currentUser?.role === "admin" || currentUser?.role === "sucursal";
   const [form, setForm] = useState({
     category: expenseCategories[0],
     supplier: "",
@@ -104,7 +119,7 @@ export function GastosPage() {
     return () => ctrl.abort();
   }, [hasSession, loadExpenses]);
 
-  const expenses = useMemo(
+  const expenses = useMemo<UiExpense[]>(
     () => (hasSession && apiExpenses ? apiExpenses.map((g, idx) => apiToUiExpense(g, idx)) : demoExpenses),
     [hasSession, apiExpenses, demoExpenses],
   );
@@ -158,6 +173,24 @@ export function GastosPage() {
     setForm({ category: expenseCategories[0], supplier: "", amount: "", status: "Pendiente" });
   };
 
+  const pagar = async () => {
+    if (!payTarget?.apiId) return;
+    setPaying(true);
+    try {
+      await gastosApi.pagar(payTarget.apiId, { metodo: payMethod });
+      notify("Gasto pagado", `${payTarget.supplier} · ${payMethod}`);
+      setPayTarget(null);
+      await loadExpenses();
+    } catch (err) {
+      notify(
+        "No se pudo pagar el gasto",
+        err instanceof Error ? err.message : "Error inesperado",
+      );
+    } finally {
+      setPaying(false);
+    }
+  };
+
   return (
     <div>
       {error && (
@@ -186,7 +219,7 @@ export function GastosPage() {
           </p>
         }
         right={
-          <Button onClick={() => setModalOpen(true)}>+ Registrar gasto</Button>
+          canCreate ? <Button onClick={() => setModalOpen(true)}>+ Registrar gasto</Button> : null
         }
       />
 
@@ -199,12 +232,13 @@ export function GastosPage() {
               <TH>Proveedor / Concepto</TH>
               <TH right>Monto</TH>
               <TH>Estado</TH>
+              <TH right>Acciones</TH>
             </tr>
           </THead>
           <tbody>
             {expenses.length === 0 ? (
               <TR>
-                <TD colSpan={5} tone="muted">
+                <TD colSpan={6} tone="muted">
                   Sin gastos registrados.
                 </TD>
               </TR>
@@ -227,6 +261,22 @@ export function GastosPage() {
                     <Badge tone={e.status === "Pagado" ? "success" : "warning"} dot>
                       {e.status}
                     </Badge>
+                  </TD>
+                  <TD right nowrap>
+                    {canPay && e.estadoPago === "PENDIENTE" && e.apiId ? (
+                      <Button
+                        variant="ghost"
+                        className="px-2"
+                        onClick={() => {
+                          setPayMethod("EFECTIVO");
+                          setPayTarget(e);
+                        }}
+                      >
+                        Pagar
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-ink-400">—</span>
+                    )}
                   </TD>
                 </TR>
               ))
@@ -285,6 +335,43 @@ export function GastosPage() {
                 />
               </Field>
             </div>
+          </div>
+        </Modal>
+      )}
+
+      {payTarget && (
+        <Modal
+          onClose={() => setPayTarget(null)}
+          title={`Pagar gasto · ${payTarget.supplier}`}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setPayTarget(null)}>
+                Cancelar
+              </Button>
+              <Button disabled={paying} onClick={() => void pagar()}>
+                {paying ? "Pagando…" : `Pagar ${payTarget.amount}`}
+              </Button>
+            </>
+          }
+        >
+          <div className="grid grid-cols-1 gap-4">
+            <Field label="Método de pago">
+              <Select
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value as MetodoPago)}
+              >
+                {METODOS_PAGO.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <p className="text-xs text-ink-400">
+              {payMethod === "EFECTIVO"
+                ? "En efectivo se descuenta del turno de caja abierto; si no hay turno, la API rechaza el pago."
+                : "Con tarjeta, transferencia o Yape solo cambia el estado del gasto: no descuadra el arqueo."}
+            </p>
           </div>
         </Modal>
       )}

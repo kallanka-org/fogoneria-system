@@ -75,7 +75,7 @@ Reglas:
 
 - Paridad de módulos (2026-11-21): feature `features/mod_orders/` y contrato `packages/contracts/src/mod_orders.ts` con el mismo ID que el backend. El subpath antiguo queda como alias `@deprecated` durante una release.
 
-- «Cerrar cuenta» desde el panel del mesero cobra con `POST /cash/charges` (turno abierto) y emite comprobante si corresponde; la UI no marca `PAGADA` por `PATCH`.
+- «Cerrar cuenta» desde el panel del mesero cobra con `POST /cash/charges` (turno abierto) y emite comprobante si corresponde; la UI no marca `PAGADA` por `PATCH`. El cobro exige que las comandas estén `ENTREGADO`: no adelanta estados de cocina ni dispara el kardex de una entrega que no ocurrió.
 - Los modificadores viajan como `opcionIds`; el servidor valida que la opción pertenezca a un grupo activo del plato y suma `precio_extra` al unitario. Los combos no admiten modificadores.
 - La «cuenta» (`TableAccount`) sigue en `localStorage`; no hay API de cuentas.
 - **Deuda RLS del KDS:** el planificador no ve `pg_statistic` de las tablas con RLS y el tablero recorre ~50k filas en vez de usar `idx_ordenes_estado` (157 ms vs 0,075 ms). Opciones en `docs/explain-orders.md` §6/§7: vista/función `SECURITY DEFINER`, contadores denormalizados o `pg_hint_plan`. No dar `BYPASSRLS` al rol de negocio.

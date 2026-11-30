@@ -186,6 +186,12 @@ export function AccountPanel({ account, onBack }: { account: TableAccount; onBac
       let tipApplied = false;
       let chargedAny = false;
 
+      // Primero valida que todas las comandas a cobrar estén ENTREGADO: cobrar
+      // una comanda en cocina adelantaría el KDS y dispararía el kardex de una
+      // entrega que no ocurrió. El estado lo mueve cocina/mesero, no el cobro.
+      const pendientes: string[] = [];
+      const noEntregadas: string[] = [];
+
       for (const orderId of orderIds) {
         let apiOrder: ordersApi.ApiOrder;
         try {
@@ -196,22 +202,28 @@ export function AccountPanel({ account, onBack }: { account: TableAccount; onBac
           if (/no encontrada|404|not found/i.test(msg)) continue;
           throw lookupErr;
         }
-        let status = apiOrder.estado;
-        if (status === "PAGADA" || status === "CERRADA" || status === "ANULADA") continue;
+        if (
+          apiOrder.estado === "PAGADA" ||
+          apiOrder.estado === "CERRADA" ||
+          apiOrder.estado === "ANULADA"
+        ) {
+          continue;
+        }
+        if (apiOrder.estado !== "ENTREGADO") {
+          noEntregadas.push(apiOrder.numero_orden || orderId);
+          continue;
+        }
+        pendientes.push(orderId);
+      }
 
-        if (status === "POR_CONFIRMAR") {
-          await ordersApi.updateOrderStatus(orderId, "EN_COCINA");
-          status = "EN_COCINA";
-        }
-        if (status === "EN_COCINA") {
-          await ordersApi.updateOrderStatus(orderId, "LISTO");
-          status = "LISTO";
-        }
-        if (status === "LISTO") {
-          await ordersApi.updateOrderStatus(orderId, "ENTREGADO");
-          status = "ENTREGADO";
-        }
+      if (noEntregadas.length > 0) {
+        setChargeError(
+          `Marca como entregadas las comandas ${noEntregadas.join(", ")} antes de cobrar.`,
+        );
+        return;
+      }
 
+      for (const orderId of pendientes) {
         const propinaParaOrden = !tipApplied && tipNum > 0 ? tipNum : undefined;
         await bffClient.post("/cash/charges", {
           ordenId: orderId,

@@ -59,7 +59,7 @@
 | AYCDS-19 | Combos anti-inflación y cupones | promotions, orders | #29 | Listo | `promotions.rules.spec.ts`, `promotions.e2e-spec.ts` |
 | AYCDS-23 | Modelo de escandallos N-M | datos | — | **Pendiente** (tabla existe; falta merma/rendimiento) | `escandallos_recetas` |
 | AYCDS-24 | UI kardex + semáforo | inventory | #40 | **Parcial 80 %** (maestro y ajustes demo) | `features/mod_inventory/MovementsPage.tsx` |
-| AYCDS-27 | UI gastos, combos y promos | expenses, promotions | — | **Pendiente** (clientes listos) | `features/mod_expenses/api.ts`, `features/mod_promotions/api.ts` |
+| AYCDS-27 | UI gastos, combos y promos | expenses, promotions | — | **Parcial**: gastos conectado (lista/alta/pago); combos y promos pendientes | `features/mod_expenses/GastosPage.tsx`, `features/mod_promotions/api.ts` |
 | AYCDS-29 | Pruebas cruzadas kardex↔ventas | QA | — | **Pendiente** | — |
 
 ## 5. Semanas 15–16 (CRM, RRHH, BI y cierre)

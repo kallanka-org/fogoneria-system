@@ -293,7 +293,7 @@ jobs:
 
       - name: Analizar con SonarCloud
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
 
   # E2E real de navegador: API + web + PostgreSQL sembrado. Los tests viven en
   # apps/web/e2e y Playwright arranca los dos procesos con `webServer`.

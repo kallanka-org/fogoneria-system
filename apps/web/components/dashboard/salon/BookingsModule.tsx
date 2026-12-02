@@ -621,6 +621,7 @@ export function BookingsModule({ view = "mapa" }: { view?: "agenda" | "mapa" }) 
               <Badge tone={liveStatus === "connected" ? "success" : "neutral"} dot>
                 {liveLabel}
               </Badge>
+              {canOperate && <Button href="/app/mesas/maestro">+ Nueva mesa</Button>}
               <Link
                 href="/app/modulos/reservas"
                 className="inline-flex items-center gap-2 rounded-full border border-ink-900/15 bg-surface px-4 py-1.5 text-sm font-medium text-ink-800 hover:border-primary/40 hover:text-primary transition-colors"

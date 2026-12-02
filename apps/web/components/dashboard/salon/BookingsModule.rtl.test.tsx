@@ -223,6 +223,22 @@ describe('BookingsModule mapa', () => {
     render(<BookingsModule />);
     expect(screen.getByText('Mesas caídas')).toBeTruthy();
   });
+
+  it('muestra + Nueva mesa solo a sucursal en el mapa', () => {
+    salon.currentUser = { id: 'u-1', name: 'Diego', role: 'sucursal', empresaId: null, branchId: 's-1' };
+    render(<BookingsModule />);
+    const cta = screen.getByText('+ Nueva mesa');
+    expect(cta.closest('a')?.getAttribute('href')).toBe('/app/mesas/maestro');
+  });
+
+  it('oculta + Nueva mesa a roles sin permiso de salón', () => {
+    for (const role of ['admin', 'mesero', 'cocina', 'cajero'] as const) {
+      cleanup();
+      salon.currentUser = { id: 'u-9', name: 'Otro', role, empresaId: null, branchId: 's-1' };
+      render(<BookingsModule />);
+      expect(screen.queryByText('+ Nueva mesa')).toBeNull();
+    }
+  });
 });
 
 describe('BookingsModule con sesión', () => {

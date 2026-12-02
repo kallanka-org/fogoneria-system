@@ -39,7 +39,7 @@ Reglas:
 
 ## 5. UI y rutas
 
-- `/app/mesas` → `MesasPage` de `features/mod_tables` (mapa; abre cuenta, registra llegada, bloquea/libera). La vista compartida vive en `components/dashboard/salon/`.
+- `/app/mesas` → `MesasPage` de `features/mod_tables` (mapa; abre cuenta, registra llegada, bloquea/libera). La vista compartida vive en `components/dashboard/salon/`. El mapa muestra `+ Nueva mesa` (enlace a `/app/mesas/maestro`) solo a `sucursal` (`canChangeTableStatus`); otros roles no lo ven y `proxy` + `canViewPath` redirigen si adivinan la ruta del maestro.
 - `/app/mesas/maestro` → `SalonTablesPage` (solo `sucursal`; CRUD y estado derivado).
 - `lib/table-mapping.ts` traduce UUID → `Table.id` numérico estable con FNV-1a de 32 bits y resuelve colisiones; `deriveTableStatus` respeta el `OCUPADA` del servidor.
 - Refresco por `order.created`, `order.updated` y `table.status`.
@@ -74,7 +74,7 @@ Reglas:
 ## 8. Trazabilidad
 
 - Jira: AYCDS-16 (API), AYCDS-26 (mapa/maestro).
-- PRs: #11, #18.
+- PRs: #11, #18, #155.
 - Docs: [decisiones](../../docs/decisiones.md) (estados derivados, `Table.id`).
 
 ## 9. Próximos pasos
@@ -85,3 +85,5 @@ Reglas:
 > **2026-11-20:** `BookingsModule` usa `Number.parseInt` para el número de mesa (`S7773`); sin cambio de contrato.
 >
 > **2026-11-20:** el test de la agenda fija el reloj en el borde UTC/Lima (`01:20Z` = 20:20 en Lima) para que el filtro por día de Lima no dependa de la hora de ejecución.
+
+> **2026-12-02:** el mapa muestra `+ Nueva mesa` solo a `sucursal` y se retiró el chequeo de la cookie plana `fogoneria.role` en `maestro/page.tsx`: el RBAC real vive en `proxy.ts`/`canViewPath` y esa cookie ya no existe.

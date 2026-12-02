@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Flame, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, TextInput } from "@/components/ui/fields";
+import { Modal } from "@/components/ui/Modal";
 
 type ClubInfo = {
   empresaId: string;
@@ -27,6 +28,7 @@ export function ClubJoinClient({ empresaId }: { empresaId: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [acepta, setAcepta] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [result, setResult] = useState<JoinResult | null>(null);
 
   useEffect(() => {
@@ -155,9 +157,16 @@ export function ClubJoinClient({ empresaId }: { empresaId: string }) {
               <span>
                 Acepto que {info?.nombre ?? "el restaurante"} trate mi nombre y celular
                 para gestionar el club de fidelización, según la{" "}
-                <a href="/privacidad" className="underline text-ink-900">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setPrivacyOpen(true);
+                  }}
+                  className="underline text-ink-900 cursor-pointer"
+                >
                   política de privacidad
-                </a>
+                </button>
                 .
               </span>
             </label>
@@ -199,6 +208,53 @@ export function ClubJoinClient({ empresaId }: { empresaId: string }) {
       </div>
 
       <p className="text-xs text-ink-400 mt-6">Impulsado por Fogonería</p>
+
+      {privacyOpen && (
+        <Modal
+          onClose={() => setPrivacyOpen(false)}
+          title="Política de privacidad"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setPrivacyOpen(false)}>
+                Volver al formulario
+              </Button>
+              <Button
+                onClick={() => {
+                  setAcepta(true);
+                  setPrivacyOpen(false);
+                }}
+              >
+                Aceptar y volver
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3 text-sm text-ink-600">
+            <p>
+              <strong className="text-ink-900">{info?.nombre ?? "El restaurante"}</strong>{" "}
+              utiliza tu nombre y número de celular únicamente para gestionar tu afiliación al
+              club de fidelización, acumular puntos por consumo y facilitar tus reservas.
+            </p>
+            <p>
+              No solicitamos contraseñas ni datos bancarios, y no compartimos tu información con
+              terceros ajenos a la operación del servicio. Puedes solicitar la actualización o
+              baja de tus datos en cualquier momento directamente en el local.
+            </p>
+            <p className="text-xs text-ink-400 pt-1">
+              ¿Deseas leer el documento legal completo?{" "}
+              <a
+                href="/privacidad"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline text-ink-900"
+              >
+                Abrir en una pestaña nueva
+              </a>
+              .
+            </p>
+          </div>
+        </Modal>
+      )}
     </main>
   );
 }

@@ -93,4 +93,17 @@ describe('ClubQrModal', () => {
     expect(select.value).toBe('b2');
     expect(screen.getAllByText('Surco · El Polo').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('usa restaurantName como fallback cuando no recibe sucursales', () => {
+    render(
+      <ClubQrModal
+        empresaId="11111111-1111-4111-8111-111111111111"
+        restaurantName="La Fogonería"
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('La Fogonería')).toBeTruthy();
+    expect(screen.queryByLabelText(/Sucursal para el QR/i)).toBeNull();
+  });
 });

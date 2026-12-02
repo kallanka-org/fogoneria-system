@@ -4,11 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const estado = vi.hoisted(() => ({
   hasSession: false,
+  currentUser: null as { empresaId?: string; role?: string } | null,
   customers: [] as unknown[],
   setCustomers: vi.fn(),
   notify: vi.fn(),
   activeBranchId: 's-1',
   writeBranchId: 's-1',
+  branches: [] as { id: string; name: string }[],
+  activeBranch: undefined as { id: string; name: string } | undefined,
+  isGeneral: false,
+  company: undefined as { legalName: string } | undefined,
+}));
+
+vi.mock('qrcode', () => ({
+  default: {
+    toCanvas: vi.fn().mockResolvedValue(undefined),
+    toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,abc'),
+  },
 }));
 
 vi.mock('@/components/dashboard/providers/session', async (importOriginal) => ({
@@ -251,5 +263,41 @@ describe('ClientesPage con sesión', () => {
     await waitFor(() =>
       expect(estado.notify).toHaveBeenCalledWith('No se pudo registrar', 'Teléfono duplicado'),
     );
+  });
+
+  it('abre y cierra el modal QR con las sucursales del tenant y soporta modo Todas', async () => {
+    estado.hasSession = true;
+    estado.currentUser = { empresaId: '11111111-1111-4111-8111-111111111111', role: 'admin' };
+    estado.company = { legalName: 'La Fogonería S.A.C.' };
+    estado.branches = [
+      { id: 'todas', name: 'Todas las sucursales' },
+      { id: 'b1', name: 'Miraflores · Matriz' },
+      { id: 'b2', name: 'Surco · El Polo' },
+    ];
+    estado.activeBranch = { id: 'b1', name: 'Miraflores · Matriz' };
+    estado.isGeneral = false;
+
+    const { rerender } = render(<ClientesPage />);
+    await waitFor(() => expect(screen.getByText('Rosa Pérez')).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: /QR/i }));
+    expect(screen.getByText('QR de afiliación para mesas')).toBeTruthy();
+    expect(screen.getByText('Miraflores · Matriz')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cerrar' })[0]!);
+    expect(screen.queryByText('QR de afiliación para mesas')).toBeNull();
+
+    // Modo Todas las sucursales -> muestra selector
+    estado.isGeneral = true;
+    rerender(<ClientesPage />);
+    fireEvent.click(screen.getByRole('button', { name: /QR/i }));
+    expect(screen.getByLabelText(/Sucursal para el QR/i)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cerrar' })[0]!);
+
+    estado.currentUser = null;
+    estado.branches = [];
+    estado.activeBranch = undefined;
+    estado.isGeneral = false;
+    estado.company = undefined;
   });
 });

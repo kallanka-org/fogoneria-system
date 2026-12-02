@@ -85,6 +85,11 @@ describe('ClubJoinClient', () => {
     fireEvent.click(screen.getByRole('button', { name: /Aceptar y volver/i }));
     expect(screen.queryByText('Política de privacidad')).toBeNull();
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+
+    // También cierra con el botón X del modal
+    fireEvent.click(screen.getByRole('button', { name: /política de privacidad/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByText('Política de privacidad')).toBeNull();
   });
 
   it('muestra error cuando el club no existe', async () => {

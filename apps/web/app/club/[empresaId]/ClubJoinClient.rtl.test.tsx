@@ -55,6 +55,38 @@ describe('ClubJoinClient', () => {
     await waitFor(() => expect(screen.getByText(/Tu número quedó afiliado/i)).toBeTruthy());
   });
 
+  it('abre la política de privacidad en un modal y vuelve al formulario sin perder los datos', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        empresaId: 'e1',
+        nombre: 'La Fogonería',
+        puntosPorMoneda: 1,
+        umbralFrecuente: 3,
+        umbralVip: 10,
+      }),
+    });
+
+    render(<ClubJoinClient empresaId="e1" />);
+    await waitFor(() => expect(screen.getByText('La Fogonería')).toBeTruthy());
+
+    const nameInput = screen.getByLabelText(/Nombre completo/i) as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: 'Sebastián' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /política de privacidad/i }));
+    expect(screen.getByText('Política de privacidad')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Volver al formulario/i }));
+    expect(screen.queryByText('Política de privacidad')).toBeNull();
+    expect(nameInput.value).toBe('Sebastián');
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: /política de privacidad/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Aceptar y volver/i }));
+    expect(screen.queryByText('Política de privacidad')).toBeNull();
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+  });
+
   it('muestra error cuando el club no existe', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: false,

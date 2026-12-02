@@ -81,6 +81,7 @@ Reglas:
 - Fase 1 de paridad (2026-11-21): `features/mod_crm/module.ts` describe la entrada del registry/nav generado (`pnpm gen:modules`); la ruta `/app/clientes` y el estado en `ModulesProvider` no cambian.
 
 - **Actualización (2026-11-29)**: `LoyaltyPage` conectada a la API, hub rediseñado, QR público `/club/[empresaId]` + BFF `/api/public/club/[empresaId]`, consentimiento y anti-enumeración.
+- **Actualización (2026-12-01)**: `ClubQrModal` oculta la URL debajo del QR, muestra el nombre de la sucursal activa encima del código (con selector de sucursales en modo «Todas las sucursales»); `/club/[empresaId]` muestra la política de privacidad en un modal inline con retorno directo al formulario sin redirigir al landing.
 - `coupons` del demo siguen en `ModulesProvider` hasta completar F6.
 - Los puntos otorgados por consumo dependen del worker: si el cron no corre, se puede forzar con `POST /crm/process`.
 - El QR público no verifica propiedad del teléfono (sin OTP); el alta es idempotente y no revela datos existentes.

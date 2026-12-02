@@ -11,7 +11,9 @@ import { Toolbar } from "@/components/ui/Toolbar";
 import { useSession } from "@/components/dashboard/providers/session";
 import { useNotifications } from "@/components/dashboard/providers/notifications";
 import { useCrm } from "@/features/mod_crm/provider";
+import { useBranchScope } from "@/components/dashboard/hooks/use-branch-scope";
 import { useWriteBranchId } from "@/components/dashboard/hooks/use-active-branch";
+import { GENERAL_BRANCH } from "@/lib/tenancy";
 import type { Customer } from "@/lib/erp";
 import { ModuleSummary } from "@/components/dashboard/summaries/ModuleSummary";
 import { MiniDonut } from "@/components/dashboard/summaries/charts";
@@ -48,7 +50,16 @@ export function ClientesPage() {
   const { hasSession, currentUser } = useSession();
   const { customers, setCustomers } = useCrm();
   const { notify } = useNotifications();
+  const branchScope = useBranchScope();
   const writeBranchId = useWriteBranchId();
+  const qrBranches = useMemo(
+    () =>
+      (branchScope.branches ?? [])
+        .filter((b) => b.id !== GENERAL_BRANCH.id)
+        .map((b) => ({ id: b.id, name: b.name })),
+    [branchScope.branches],
+  );
+  const qrRestaurantName = branchScope.company?.legalName || "Fogonería";
   const [qrOpen, setQrOpen] = useState(false);
   const [apiRows, setApiRows] = useState<Cliente[]>([]);
   const [query, setQuery] = useState("");
@@ -402,7 +413,10 @@ export function ClientesPage() {
       {qrOpen && currentUser?.empresaId && (
         <ClubQrModal
           empresaId={currentUser.empresaId}
-          restaurantName="Fogonería"
+          restaurantName={qrRestaurantName}
+          branches={qrBranches}
+          activeBranchId={branchScope.isGeneral ? undefined : branchScope.activeBranch?.id}
+          isGeneral={Boolean(branchScope.isGeneral)}
           onClose={() => setQrOpen(false)}
         />
       )}

@@ -1,12 +1,11 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { SalonTablesPage } from "@/features/mod_tables";
-import type { AppRole } from "@/lib/auth";
 
-export default async function MesasMaestroPage() {
-  const cookieStore = await cookies();
-  const role = cookieStore.get("fogoneria.role")?.value as AppRole | undefined;
-  if (role === "admin") redirect("/app/mesas");
+/**
+ * El acceso a esta ruta lo controla `proxy.ts` con `canViewPath` (solo
+ * `sucursal`). No se lee aquí la cookie plana `fogoneria.role`: ya no existe y
+ * duplicar el chequeo creaba una falsa sensación de seguridad.
+ */
+export default function MesasMaestroPage() {
   return (
     <div>
       <div className="mb-6">

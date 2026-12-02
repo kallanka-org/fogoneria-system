@@ -39,7 +39,7 @@ Reglas:
 
 ## 5. UI y rutas
 
-- `/app/mesas` → `MesasPage` de `features/mod_tables` (mapa; abre cuenta, registra llegada, bloquea/libera). La vista compartida vive en `components/dashboard/salon/`.
+- `/app/mesas` → `MesasPage` de `features/mod_tables` (mapa; abre cuenta, registra llegada, bloquea/libera). La vista compartida vive en `components/dashboard/salon/`. El mapa muestra `+ Nueva mesa` (enlace a `/app/mesas/maestro`) solo a `sucursal` (`canChangeTableStatus`); otros roles no lo ven y `proxy` + `canViewPath` redirigen si adivinan la ruta del maestro.
 - `/app/mesas/maestro` → `SalonTablesPage` (solo `sucursal`; CRUD y estado derivado).
 - `lib/table-mapping.ts` traduce UUID → `Table.id` numérico estable con FNV-1a de 32 bits y resuelve colisiones; `deriveTableStatus` respeta el `OCUPADA` del servidor.
 - Refresco por `order.created`, `order.updated` y `table.status`.

@@ -20,15 +20,15 @@
     "@fogoneria/kernel": "workspace:*",
     "@fogoneria/sdk": "workspace:*",
     "exceljs": "^4.4.0",
-    "jose": "^6.2.18",
-    "lucide-react": "^1.77.0",
-    "next": "16.4.6",
+    "jose": "^6.2.19",
+    "lucide-react": "^1.87.0",
+    "next": "16.5.0",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "recharts": "^3.11.0",
+    "recharts": "^3.11.3",
     "socket.io-client": "4.8.4",
-    "tailwind-merge": "^3.7.1"
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
